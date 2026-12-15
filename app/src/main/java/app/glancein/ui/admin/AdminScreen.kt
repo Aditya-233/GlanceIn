@@ -1,0 +1,166 @@
+package app.glancein.ui.admin
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import com.glancein.kiosk.domain.admin.EnrollmentAngle
+import com.glancein.kiosk.domain.model.Employee
+
+@Composable
+fun AdminScreen(
+    employees: List<Employee>,
+    isPinVerified: Boolean,
+    pinError: String?,
+    enrollmentAngle: EnrollmentAngle?,
+    enrollmentStatus: String?,
+    onVerifyPin: (String) -> Unit,
+    onStartEnrollment: (String) -> Unit,
+    onDeleteEmployee: (String) -> Unit,
+    onBackToKiosk: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(20.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "GlanceIn Admin",
+                style = MaterialTheme.typography.headlineSmall,
+            )
+            OutlinedButton(onClick = onBackToKiosk) {
+                Text("Back to Kiosk")
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+
+        if (!isPinVerified) {
+            PinGateSection(pinError = pinError, onVerifyPin = onVerifyPin)
+        } else {
+            AddEmployeeSection(
+                enrollmentAngle = enrollmentAngle,
+                enrollmentStatus = enrollmentStatus,
+                onStartEnrollment = onStartEnrollment,
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+            Text("Enrolled Employees (${employees.size})", style = MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(8.dp))
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(employees, key = { it.id }) { emp ->
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(emp.name, style = MaterialTheme.typography.bodyLarge)
+                            Button(
+                                onClick = { onDeleteEmployee(emp.id) },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                            ) {
+                                Text("Delete")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PinGateSection(
+    pinError: String?,
+    onVerifyPin: (String) -> Unit,
+) {
+    var pin by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedTextField(
+            value = pin,
+            onValueChange = { pin = it },
+            label = { Text("Enter Admin PIN (default: 0000)") },
+            visualTransformation = PasswordVisualTransformation(),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (pinError != null) {
+            Text(pinError, color = Color(0xFFDC2626))
+        }
+        Button(
+            onClick = { onVerifyPin(pin) },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text("Unlock Admin Panel")
+        }
+    }
+}
+
+@Composable
+private fun AddEmployeeSection(
+    enrollmentAngle: EnrollmentAngle?,
+    enrollmentStatus: String?,
+    onStartEnrollment: (String) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = { Text("New Employee Name") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Button(
+            onClick = {
+                if (name.isNotBlank()) {
+                    onStartEnrollment(name.trim())
+                    name = ""
+                }
+            },
+            enabled = name.isNotBlank() && enrollmentAngle == null,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                if (enrollmentAngle != null) {
+                    "Capturing ${enrollmentAngle.name}..."
+                } else {
+                    "Add Employee (5-Angle Scan)"
+                },
+            )
+        }
+        if (enrollmentStatus != null) {
+            Text(enrollmentStatus, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}

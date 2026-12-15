@@ -1,0 +1,58 @@
+package app.glancein
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import app.glancein.ui.kiosk.KioskScreenContent
+import app.glancein.ui.kiosk.KioskUiModel
+import com.glancein.kiosk.domain.kiosk.KioskState
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+@RunWith(RobolectricTestRunner::class)
+class KioskScreenTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun lockedStateShowsClockInAndClockOutButtons() {
+        var clickedIn = false
+        composeRule.setContent {
+            KioskScreenContent(
+                ui = KioskUiModel(
+                    state = KioskState.Locked("e1", "Rahul", 0.91f, 1000L, 11000L),
+                    statusHint = "Confirm Clock In or Clock Out",
+                ),
+                onClockIn = { clickedIn = true },
+                onClockOut = {},
+                onAdminLongPress = {},
+            )
+        }
+        composeRule.onNodeWithText("Welcome, Rahul").assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_clock_in").performClick()
+        assertTrue(clickedIn)
+        composeRule.onNodeWithTag("btn_clock_out").assertIsDisplayed()
+    }
+
+    @Test
+    fun cooldownStateShowsBannerWithoutButtons() {
+        composeRule.setContent {
+            KioskScreenContent(
+                ui = KioskUiModel(
+                    state = KioskState.CooldownNotice("e1", "Rahul", 45_000L),
+                    statusHint = "Cooldown active",
+                ),
+                onClockIn = {},
+                onClockOut = {},
+                onAdminLongPress = {},
+            )
+        }
+        composeRule.onNodeWithTag("cooldown_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_clock_in").assertDoesNotExist()
+    }
+}
