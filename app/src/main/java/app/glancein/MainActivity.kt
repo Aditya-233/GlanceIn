@@ -10,7 +10,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -105,21 +105,16 @@ class MainActivity : ComponentActivity() {
         kioskLockController.hideSystemBars(this)
         kioskUi = kioskUi.copy(modelMissing = !container.embedder.isModelAvailable)
         ensureDefaultPinAndLoadEmployees()
-        // Back never leaves the kiosk: in Admin it returns to the kiosk screen
-        // (re-locking); at the kiosk root it is swallowed instead of finishing
-        // the activity back to the home screen.
-        onBackPressedDispatcher.addCallback(
-            this,
-            object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() {
-                    if (showAdmin) goBackToKiosk()
-                }
-            },
-        )
         startLoops()
 
         setContent {
             MaterialTheme {
+                // Back never leaves the kiosk: in Admin it returns to the kiosk
+                // screen (re-locking); at the kiosk root it is swallowed instead
+                // of finishing the activity back to the home screen.
+                BackHandler {
+                    if (showAdmin) goBackToKiosk()
+                }
                 if (showAdmin) {
                     AdminScreen(
                         employees = employees,

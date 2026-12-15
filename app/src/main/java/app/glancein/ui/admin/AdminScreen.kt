@@ -59,10 +59,10 @@ fun AdminScreen(
     onStartEnrollment: (String) -> Unit,
     onDeleteEmployee: (String) -> Unit,
     onBackToKiosk: () -> Unit,
+    modifier: Modifier = Modifier,
     kioskLockState: KioskLockState = KioskLockState.NOT_LOCKED,
     onPinKioskNow: () -> Unit = {},
     onExitKiosk: () -> Unit = {},
-    modifier: Modifier = Modifier,
     cameraPreview: @Composable () -> Unit = {},
 ) {
     Column(
