@@ -16,12 +16,27 @@ class AudioFeedback(context: Context) {
     init {
         tts = TextToSpeech(context.applicationContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
-                val langStatus = tts?.isLanguageAvailable(Locale.US) ?: TextToSpeech.LANG_NOT_SUPPORTED
-                if (langStatus >= TextToSpeech.LANG_AVAILABLE) {
-                    tts?.language = Locale.US
-                    ttsReady = true
-                }
+                ttsReady = selectLanguage()
             }
+        }
+    }
+
+    /**
+     * Prefer Indian English (en-IN): its phoneme rules pronounce Latin-spelled
+     * Odia/Hindi names (Aditya, Biswajit, Priyanka) with Indian vowels instead of
+     * Americanizing them. Falls back to en-US, then English, so speech never goes
+     * silent on a device without the en-IN voice data installed.
+     */
+    private fun selectLanguage(): Boolean {
+        val engine = tts ?: return false
+        val candidates = listOf(
+            Locale.forLanguageTag("en-IN"),
+            Locale.US,
+            Locale.ENGLISH,
+        )
+        return candidates.any { locale ->
+            engine.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE &&
+                engine.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE
         }
     }
 

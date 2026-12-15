@@ -1,0 +1,128 @@
+package app.glancein.kiosk
+
+import android.app.Activity
+import android.app.admin.DevicePolicyManager
+import android.content.ComponentName
+import android.content.Context
+import android.os.Build
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+
+enum class KioskLockState(val label: String) {
+    DEVICE_OWNER_LOCKED(
+        "Hard lock: Device Owner lock task. Home / Recents / notifications are blocked by the system.",
+    ),
+    SCREEN_PINNED(
+        "Screen pinned. Home / Recents are blocked; unpinning needs Back + Recents (and the device PIN if set).",
+    ),
+    NOT_LOCKED(
+        "Not locked. Home still bounces back to GlanceIn, but for a tamper-proof lock " +
+            "provision Device Owner or enable App pinning (see docs/kiosk-setup.md).",
+    ),
+}
+
+/**
+ * Device Owner policies for lock task mode. Only takes effect after provisioning
+ * (`adb shell dpm set-device-owner app.glancein/.kiosk.KioskAdminReceiver`);
+ * every call is a no-op on a normally installed app.
+ */
+object KioskLockPolicies {
+    fun adminComponent(context: Context): ComponentName =
+        ComponentName(context, KioskAdminReceiver::class.java)
+
+    fun isDeviceOwner(context: Context): Boolean =
+        context.getSystemService(DevicePolicyManager::class.java)
+            ?.isDeviceOwnerApp(context.packageName) == true
+
+    /**
+     * Allowlists GlanceIn for lock task mode and strips every optional system
+     * feature (Home, Overview/Recents, notifications, keyguard, system info), so
+     * there is no system gesture left that exits the kiosk. Returns true when the
+     * package is permitted to enter lock task mode.
+     */
+    fun applyDeviceOwnerPolicies(context: Context): Boolean {
+        val dpm = context.getSystemService(DevicePolicyManager::class.java) ?: return false
+        if (!dpm.isDeviceOwnerApp(context.packageName)) return false
+        val admin = adminComponent(context)
+        runCatching {
+            dpm.setLockTaskPackages(admin, arrayOf(context.packageName))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
+            }
+            dpm.setKeyguardDisabled(admin, true)
+        }
+        return dpm.isLockTaskPermitted(context.packageName)
+    }
+}
+
+/**
+ * Single entry point for entering/exiting lock task mode, covering both the
+ * hard Device Owner path and the no-provisioning screen-pinning path (the same
+ * [Activity.startLockTask] call; without allowlisting the system simply asks
+ * the user to pin the app).
+ */
+class KioskLockController {
+    private var promptAttempted = false
+
+    fun state(activity: Activity): KioskLockState {
+        if (!isLocked(activity)) return KioskLockState.NOT_LOCKED
+        return if (KioskLockPolicies.isDeviceOwner(activity)) {
+            KioskLockState.DEVICE_OWNER_LOCKED
+        } else {
+            KioskLockState.SCREEN_PINNED
+        }
+    }
+
+    fun isLocked(activity: Activity): Boolean =
+        activity.lockTaskModeState != Activity.LOCK_TASK_MODE_NONE
+
+    /**
+     * Attempts to enter lock task mode and returns the resulting state.
+     *
+     * Device Owner: applies policies and locks immediately, no prompt, safe to
+     * retry on every resume. Non-Device-Owner: shows the system screen-pinning
+     * prompt at most once per process unless [forcePrompt] is set (explicit
+     * admin action), because re-showing it on every resume would spam the user.
+     */
+    fun tryEnter(activity: Activity, forcePrompt: Boolean = false): KioskLockState {
+        if (isLocked(activity)) return state(activity)
+        if (KioskLockPolicies.isDeviceOwner(activity)) {
+            KioskLockPolicies.applyDeviceOwnerPolicies(activity)
+            runCatching { activity.startLockTask() }
+            return state(activity)
+        }
+        if (promptAttempted && !forcePrompt) return KioskLockState.NOT_LOCKED
+        promptAttempted = true
+        runCatching { activity.startLockTask() }
+        return state(activity)
+    }
+
+    /** Releases lock task mode. Callers gate this behind the admin PIN. */
+    fun exit(activity: Activity) {
+        runCatching { activity.stopLockTask() }
+    }
+
+    /**
+     * Immersive sticky bars: hides navigation/status bars even before lock task
+     * engages, so there is no visible Home button to press in the soft path.
+     */
+    fun hideSystemBars(activity: Activity) {
+        val window = activity.window
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val controller = window.insetsController ?: return
+            controller.hide(WindowInsets.Type.systemBars())
+            controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = (
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                )
+        }
+    }
+}

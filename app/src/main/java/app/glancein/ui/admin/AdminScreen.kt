@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
+import app.glancein.kiosk.KioskLockState
 import com.glancein.kiosk.domain.admin.EnrollmentAngle
 import com.glancein.kiosk.domain.model.Employee
 
@@ -58,6 +59,9 @@ fun AdminScreen(
     onStartEnrollment: (String) -> Unit,
     onDeleteEmployee: (String) -> Unit,
     onBackToKiosk: () -> Unit,
+    kioskLockState: KioskLockState = KioskLockState.NOT_LOCKED,
+    onPinKioskNow: () -> Unit = {},
+    onExitKiosk: () -> Unit = {},
     modifier: Modifier = Modifier,
     cameraPreview: @Composable () -> Unit = {},
 ) {
@@ -85,6 +89,12 @@ fun AdminScreen(
         if (!isPinVerified) {
             PinGateSection(pinError = pinError, onVerifyPin = onVerifyPin)
         } else {
+            KioskLockSection(
+                state = kioskLockState,
+                onPinKioskNow = onPinKioskNow,
+                onExitKiosk = onExitKiosk,
+            )
+            Spacer(modifier = Modifier.height(20.dp))
             if (enrollmentAngle != null) {
                 EnrollmentPreviewSection(
                     enrollmentAngle = enrollmentAngle,
@@ -122,6 +132,32 @@ fun AdminScreen(
                 }
             }
         }
+    }
+}
+
+@Suppress("ComposableLambdaParameterNaming")
+@Composable
+private fun KioskLockSection(
+    state: KioskLockState,
+    onPinKioskNow: () -> Unit,
+    onExitKiosk: () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Kiosk Lock", style = MaterialTheme.typography.titleMedium)
+        Text(state.label, style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onPinKioskNow) {
+                Text("Lock Now")
+            }
+            OutlinedButton(onClick = onExitKiosk) {
+                Text("Exit Kiosk", color = Color(0xFFDC2626))
+            }
+        }
+        Text(
+            text = "Exit Kiosk leaves the app for maintenance (PIN already verified). " +
+                "Relaunching GlanceIn re-locks it.",
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }
 

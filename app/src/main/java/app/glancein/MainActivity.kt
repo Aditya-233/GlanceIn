@@ -1,7 +1,6 @@
 package app.glancein
 
 import android.Manifest
-import android.app.admin.DevicePolicyManager
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
@@ -11,6 +10,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -28,6 +28,9 @@ import androidx.lifecycle.lifecycleScope
 import app.glancein.data.local.EmployeeEntity
 import app.glancein.data.local.OutboxPunchEntity
 import app.glancein.data.ml.MlKitFaceAnalyzer
+import app.glancein.kiosk.KioskLockController
+import app.glancein.kiosk.KioskLockPolicies
+import app.glancein.kiosk.KioskLockState
 import app.glancein.ui.admin.AdminScreen
 import app.glancein.ui.kiosk.KioskScreenContent
 import app.glancein.ui.kiosk.KioskUiModel
@@ -72,7 +75,12 @@ class MainActivity : ComponentActivity() {
     private val enrollmentGate = EnrollmentQualityGate()
     private val analysisExecutor = Executors.newSingleThreadExecutor()
 
+    private val kioskLockController = KioskLockController()
+    private var allowLeaveKiosk = false
+    private var cameraPermissionRequested = false
+
     private var kioskUi by mutableStateOf(KioskUiModel())
+    private var kioskLockState by mutableStateOf(KioskLockState.NOT_LOCKED)
     private var showAdmin by mutableStateOf(false)
     private var pinVerified by mutableStateOf(false)
     private var pinError by mutableStateOf<String?>(null)
@@ -87,15 +95,17 @@ class MainActivity : ComponentActivity() {
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
+        cameraPermissionRequested = false
         if (granted) bindCamera()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        kioskLockController.hideSystemBars(this)
         kioskUi = kioskUi.copy(modelMissing = !container.embedder.isModelAvailable)
         ensureDefaultPinAndLoadEmployees()
-        tryStartLockTask()
+        registerKioskBackHandler()
         startLoops()
 
         setContent {
@@ -110,13 +120,10 @@ class MainActivity : ComponentActivity() {
                         onVerifyPin = ::verifyAdminPin,
                         onStartEnrollment = ::startEnrollment,
                         onDeleteEmployee = ::deleteEmployee,
-                        onBackToKiosk = {
-                            showAdmin = false
-                            pinVerified = false
-                            enrollingName = null
-                            enrollmentAngle = null
-                            enrollmentGate.reset()
-                        },
+                        onBackToKiosk = ::goBackToKiosk,
+                        kioskLockState = kioskLockState,
+                        onPinKioskNow = { kioskLockState = kioskLockController.tryEnter(this, forcePrompt = true) },
+                        onExitKiosk = ::exitKioskForMaintenance,
                         cameraPreview = {
                             AndroidView(factory = ::createCameraPreviewView)
                         },
@@ -151,16 +158,43 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun tryStartLockTask() {
-        val dpm = getSystemService(DevicePolicyManager::class.java)
-        if (dpm?.isDeviceOwnerApp(packageName) == true) {
-            runCatching {
-                startLockTask()
-            }.fold(
-                onSuccess = {},
-                onFailure = { /* Lock task unavailable */ },
-            )
+    /**
+     * Back never leaves the kiosk: in Admin it returns to the kiosk screen
+     * (re-locking), at the kiosk root it is swallowed instead of finishing
+     * the activity back to the home screen.
+     */
+    private fun registerKioskBackHandler() {
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (showAdmin) goBackToKiosk()
+                }
+            },
+        )
+    }
+
+    private fun goBackToKiosk() {
+        showAdmin = false
+        pinVerified = false
+        enrollingName = null
+        enrollmentAngle = null
+        enrollmentGate.reset()
+        if (!allowLeaveKiosk) {
+            kioskLockState = kioskLockController.tryEnter(this, forcePrompt = true)
         }
+    }
+
+    /**
+     * PIN-gated escape hatch (Admin is already PIN-verified when this runs):
+     * releases lock task mode and finishes, so the device can be maintained.
+     * Relaunching the app re-enters the kiosk lock.
+     */
+    private fun exitKioskForMaintenance() {
+        allowLeaveKiosk = true
+        kioskLockController.exit(this)
+        kioskLockState = kioskLockController.state(this)
+        finish()
     }
 
     private fun startLoops() {
@@ -213,6 +247,7 @@ class MainActivity : ComponentActivity() {
         if (granted) {
             bindCamera()
         } else {
+            cameraPermissionRequested = true
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
@@ -442,6 +477,37 @@ class MainActivity : ComponentActivity() {
             container.database.employeeDao().softDelete(employeeId)
             employees = container.loadActiveEmployees()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        kioskLockController.hideSystemBars(this)
+        if (!allowLeaveKiosk) {
+            // Device Owner re-locks silently on every resume; the screen-pinning
+            // prompt is guarded inside the controller so it only shows once.
+            kioskLockState = kioskLockController.tryEnter(
+                this,
+                forcePrompt = KioskLockPolicies.isDeviceOwner(this),
+            )
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) kioskLockController.hideSystemBars(this)
+    }
+
+    /**
+     * Soft deterrent for the not-yet-pinned path: Home / Recents pressed while
+     * GlanceIn is not in lock task mode immediately brings GlanceIn back to the
+     * front. Once pinned / Device-Owned the system blocks leaving, so this is
+     * a no-op; the PIN-gated Exit Kiosk in Admin remains the way out.
+     */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (allowLeaveKiosk || cameraPermissionRequested) return
+        if (kioskLockController.isLocked(this)) return
+        runCatching { moveTaskToFront(taskId, 0) }
     }
 
     override fun onDestroy() {
