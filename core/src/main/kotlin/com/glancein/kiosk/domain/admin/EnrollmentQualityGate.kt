@@ -101,11 +101,19 @@ class EnrollmentQualityGate(
         }
 
         consecutiveHits += 1
-        if (consecutiveHits < REQUIRED_HITS) {
-            return EnrollmentStepResult.Qualifying(angle, consecutiveHits)
+        val embedding = observation.embedding
+        return when {
+            consecutiveHits < REQUIRED_HITS -> EnrollmentStepResult.Qualifying(angle, consecutiveHits)
+            embedding == null -> EnrollmentStepResult.Rejected(QualityRejection.BLURRY)
+            else -> captureAngleAndAdvance(angle, embedding, existingEmployees)
         }
+    }
 
-        val embedding = observation.embedding ?: return EnrollmentStepResult.Rejected(QualityRejection.BLURRY)
+    private fun captureAngleAndAdvance(
+        angle: EnrollmentAngle,
+        embedding: FloatArray,
+        existingEmployees: List<Employee>,
+    ): EnrollmentStepResult {
         capturedEmbeddings.add(matcher.l2Normalize(embedding))
         consecutiveHits = 0
         angleStartMs = null
