@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.glancein.kiosk.domain.kiosk.CooldownStore
+import com.glancein.kiosk.domain.kiosk.LastPunchInfo
+import com.glancein.kiosk.domain.model.PunchType
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
@@ -50,7 +52,30 @@ class DataStorePrefs(private val context: Context) : CooldownStore {
         }
     }
 
+    override fun getLastPunch(employeeId: String): LastPunchInfo? = runBlocking {
+        val prefs = context.glanceInDataStore.data.first()
+        val typeName = prefs[lastPunchTypeKey(employeeId)] ?: return@runBlocking null
+        val wallMs = prefs[lastPunchWallKey(employeeId)] ?: return@runBlocking null
+        val type = runCatching { PunchType.valueOf(typeName) }.getOrNull() ?: return@runBlocking null
+        LastPunchInfo(type = type, wallMs = wallMs)
+    }
+
+    override fun setLastPunch(employeeId: String, info: LastPunchInfo) {
+        runBlocking {
+            context.glanceInDataStore.edit { prefs ->
+                prefs[lastPunchTypeKey(employeeId)] = info.type.name
+                prefs[lastPunchWallKey(employeeId)] = info.wallMs
+            }
+        }
+    }
+
     private fun cooldownKey(employeeId: String): Preferences.Key<Long> = longPreferencesKey("cooldown_$employeeId")
+
+    private fun lastPunchTypeKey(employeeId: String): Preferences.Key<String> =
+        stringPreferencesKey("last_punch_type_$employeeId")
+
+    private fun lastPunchWallKey(employeeId: String): Preferences.Key<Long> =
+        longPreferencesKey("last_punch_wall_$employeeId")
 
     private companion object {
         val KEY_ADMIN_PIN_HASH = stringPreferencesKey("admin_pin_hash")

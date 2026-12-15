@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import app.glancein.ui.kiosk.KioskScreenContent
 import app.glancein.ui.kiosk.KioskUiModel
 import com.glancein.kiosk.domain.kiosk.KioskState
+import com.glancein.kiosk.domain.model.PunchType
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -39,7 +40,27 @@ class KioskScreenTest {
         composeRule.onNodeWithText("Welcome, Rahul").assertIsDisplayed()
         composeRule.onNodeWithTag("btn_clock_in").performClick()
         assertTrue(clickedIn)
-        composeRule.onNodeWithTag("btn_clock_out").assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_clock_out").assertDoesNotExist()
+    }
+
+    @Test
+    fun lockedAfterClockInShowsOnlyClockOutButton() {
+        var clickedOut = false
+        composeRule.setContent {
+            KioskScreenContent(
+                ui = KioskUiModel(
+                    state = KioskState.Locked("e1", "Rahul", 0.91f, 1000L, 11000L, lastPunchType = PunchType.IN),
+                    statusHint = "Tap Clock Out",
+                ),
+                onClockIn = {},
+                onClockOut = { clickedOut = true },
+                onAdminLongPress = {},
+            )
+        }
+        composeRule.onNodeWithText("Welcome, Rahul").assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_clock_out").performClick()
+        assertTrue(clickedOut)
+        composeRule.onNodeWithTag("btn_clock_in").assertDoesNotExist()
     }
 
     @Test

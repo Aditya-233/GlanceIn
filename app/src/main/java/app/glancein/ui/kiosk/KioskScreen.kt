@@ -6,7 +6,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -96,6 +95,7 @@ fun KioskScreenContent(
                 is KioskState.Locked -> {
                     LockedConfirmationCard(
                         name = state.name,
+                        lastPunchType = state.lastPunchType,
                         onClockIn = onClockIn,
                         onClockOut = onClockOut,
                     )
@@ -197,7 +197,13 @@ private fun StatusPill(
 }
 
 @Composable
-private fun LockedConfirmationCard(name: String, onClockIn: () -> Unit, onClockOut: () -> Unit) {
+private fun LockedConfirmationCard(
+    name: String,
+    lastPunchType: PunchType?,
+    onClockIn: () -> Unit,
+    onClockOut: () -> Unit,
+) {
+    val isClockedIn = lastPunchType == PunchType.IN
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
@@ -214,29 +220,27 @@ private fun LockedConfirmationCard(name: String, onClockIn: () -> Unit, onClockO
                 fontWeight = FontWeight.Bold,
             )
             Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Button(
-                    onClick = onClockIn,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(64.dp)
-                        .testTag("btn_clock_in"),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
-                ) {
-                    Text("CLOCK IN", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                }
+            if (isClockedIn) {
                 Button(
                     onClick = onClockOut,
                     modifier = Modifier
-                        .weight(1f)
+                        .fillMaxWidth()
                         .height(64.dp)
                         .testTag("btn_clock_out"),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
                 ) {
                     Text("CLOCK OUT", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            } else {
+                Button(
+                    onClick = onClockIn,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .testTag("btn_clock_in"),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+                ) {
+                    Text("CLOCK IN", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
         }

@@ -3,6 +3,7 @@ package com.glancein.kiosk.domain.kiosk
 import com.glancein.kiosk.domain.model.IdGenerator
 import com.glancein.kiosk.domain.model.MatchResult
 import com.glancein.kiosk.domain.model.PunchType
+import java.time.LocalDate
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -150,5 +151,62 @@ class KioskStateMachineTest {
             KioskState.Idle,
             sm.reduce(cooldown, KioskEvent.FrameObserved(1, MatchResult.NoMatch, 600L, 600L)).state,
         )
+    }
+
+    @Test
+    fun enforcesAlternatingInOutAndResetsAtLocalMidnight() {
+        val lastPunches = mutableMapOf<String, LastPunchInfo>()
+        val cooldowns = mutableMapOf<String, Long>()
+        val store = object : CooldownStore {
+            override fun getCooldownUntilWallMs(employeeId: String): Long? = cooldowns[employeeId]
+            override fun setCooldownUntilWallMs(employeeId: String, untilWallMs: Long) {
+                cooldowns[employeeId] = untilWallMs
+            }
+
+            override fun getLastPunch(employeeId: String): LastPunchInfo? = lastPunches[employeeId]
+            override fun setLastPunch(employeeId: String, info: LastPunchInfo) {
+                lastPunches[employeeId] = info
+            }
+        }
+        val dayMs = 86_400_000L
+        val sm = KioskStateMachine(
+            config = KioskConfig(punchCooldownMs = 15_000L),
+            idGenerator = IdGenerator { "u1" },
+            cooldownStore = store,
+            localDateProvider = { wallMs -> LocalDate.ofEpochDay(wallMs / dayMs) },
+        )
+        val match = MatchResult.Match("e1", "Adi", 0.92f, marginOk = true)
+        val locked1 = sm.reduce(
+            KioskState.Idle,
+            KioskEvent.FrameObserved(1, match, 1_000L, 1_000L),
+        ).state as KioskState.Locked
+        assertEquals(null, locked1.lastPunchType)
+        // Duplicate OUT while not clocked in is ignored
+        assertEquals(locked1, sm.reduce(locked1, KioskEvent.ButtonPressed(PunchType.OUT, 2_000L, 2_000L)).state)
+        val confirmedIn = sm.reduce(locked1, KioskEvent.ButtonPressed(PunchType.IN, 3_000L, 3_000L)).state
+        assertTrue(confirmedIn is KioskState.Confirmed)
+
+        // After 15s cooldown on same day, next lock sees lastPunchType = IN and rejects duplicate IN
+        val locked2 = sm.reduce(
+            KioskState.Idle,
+            KioskEvent.FrameObserved(2, match, 1_000L, 20_000L),
+        ).state as KioskState.Locked
+        assertEquals(PunchType.IN, locked2.lastPunchType)
+        assertEquals(locked2, sm.reduce(locked2, KioskEvent.ButtonPressed(PunchType.IN, 2_000L, 21_000L)).state)
+        val confirmedOut = sm.reduce(locked2, KioskEvent.ButtonPressed(PunchType.OUT, 3_000L, 22_000L)).state
+        assertTrue(confirmedOut is KioskState.Confirmed)
+
+        // Next calendar day (midnight reset) clears lastPunchType back to null (CLOCK IN)
+        val smNextDay = KioskStateMachine(
+            config = KioskConfig(punchCooldownMs = 15_000L),
+            idGenerator = IdGenerator { "u2" },
+            cooldownStore = store,
+            localDateProvider = { wallMs -> LocalDate.ofEpochDay(wallMs / dayMs) },
+        )
+        val lockedNextDay = smNextDay.reduce(
+            KioskState.Idle,
+            KioskEvent.FrameObserved(3, match, 1_000L, dayMs + 1_000L),
+        ).state as KioskState.Locked
+        assertEquals(null, lockedNextDay.lastPunchType)
     }
 }

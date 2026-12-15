@@ -61,7 +61,10 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     private val container: AppContainer by lazy { (application as GlanceInApp).container }
     private val stateMachine: KioskStateMachine by lazy {
-        KioskStateMachine(config = KioskConfig(), cooldownStore = container.prefs)
+        KioskStateMachine(
+            config = KioskConfig(punchCooldownMs = 15_000L),
+            cooldownStore = container.prefs,
+        )
     }
     private val livenessChecker = PassiveLivenessChecker()
     private val thermalGuard = ThermalGuard()
@@ -370,7 +373,13 @@ class MainActivity : ComponentActivity() {
         kioskUi = kioskUi.copy(
             state = transition.state,
             statusHint = overrideHint ?: when (transition.state) {
-                is KioskState.Locked -> "Confirm Clock In or Clock Out"
+                is KioskState.Locked -> {
+                    if (transition.state.lastPunchType == PunchType.IN) {
+                        "Tap Clock Out"
+                    } else {
+                        "Tap Clock In"
+                    }
+                }
                 is KioskState.Confirmed -> "Recorded!"
                 is KioskState.CooldownNotice -> "Cooldown active"
                 else -> "Look at the camera"

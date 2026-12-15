@@ -4,6 +4,9 @@ import com.glancein.kiosk.domain.model.IdGenerator
 import com.glancein.kiosk.domain.model.MatchResult
 import com.glancein.kiosk.domain.model.PunchRecord
 import com.glancein.kiosk.domain.model.PunchType
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 data class KioskConfig(
     val lockWindowMs: Long = 10_000L,
@@ -12,9 +15,13 @@ data class KioskConfig(
     val confirmedDisplayMs: Long = 3_000L,
     val hitsRequired: Int = 3,
     val hitWindow: Int = 5,
+    val punchCooldownMs: Long? = null,
 ) {
     val effectiveCooldownMs: Long
         get() = cooldownMs.coerceIn(MIN_COOLDOWN_MS, MAX_COOLDOWN_MS)
+
+    val effectivePunchCooldownMs: Long
+        get() = (punchCooldownMs ?: effectiveCooldownMs).coerceAtLeast(0L)
 
     companion object {
         const val MIN_COOLDOWN_MS = 60_000L
@@ -98,6 +105,11 @@ data class Transition(
     val effects: List<KioskEffect> = emptyList(),
 )
 
+data class LastPunchInfo(
+    val type: PunchType,
+    val wallMs: Long,
+)
+
 interface CooldownStore {
     fun getCooldownUntilWallMs(employeeId: String): Long?
 
@@ -105,14 +117,27 @@ interface CooldownStore {
         employeeId: String,
         untilWallMs: Long,
     )
+
+    fun getLastPunch(employeeId: String): LastPunchInfo? = null
+
+    fun setLastPunch(
+        employeeId: String,
+        info: LastPunchInfo,
+    ) {
+        // Optional persistence for alternating IN/OUT enforcement.
+    }
 }
 
 class KioskStateMachine(
     private val config: KioskConfig = KioskConfig(),
     private val idGenerator: IdGenerator = IdGenerator { java.util.UUID.randomUUID().toString() },
     private val cooldownStore: CooldownStore? = null,
+    private val localDateProvider: (Long) -> LocalDate = { wallMs ->
+        Instant.ofEpochMilli(wallMs).atZone(ZoneId.systemDefault()).toLocalDate()
+    },
 ) {
     private val memoryCooldowns = mutableMapOf<String, Long>()
+    private val memoryLastPunches = mutableMapOf<String, LastPunchInfo>()
 
     fun reduce(
         state: KioskState,
@@ -163,6 +188,7 @@ class KioskStateMachine(
                 ),
             )
         } else {
+            val lastPunch = effectiveLastPunchType(match.employeeId, wallMs)
             Transition(
                 KioskState.Locked(
                     employeeId = match.employeeId,
@@ -170,6 +196,7 @@ class KioskStateMachine(
                     confidence = match.score,
                     lockedAtMs = nowMs,
                     deadlineMs = nowMs + config.lockWindowMs,
+                    lastPunchType = lastPunch,
                     lastFaceSeenMs = nowMs,
                 ),
             )
@@ -198,6 +225,10 @@ class KioskStateMachine(
         if (event.nowMs >= state.deadlineMs) {
             return Transition(KioskState.Idle)
         }
+        val expectedType = if (state.lastPunchType == PunchType.IN) PunchType.OUT else PunchType.IN
+        if (event.type != expectedType) {
+            return Transition(state)
+        }
         val punch = PunchRecord(
             logId = idGenerator.nextUuid(),
             employeeId = state.employeeId,
@@ -207,12 +238,15 @@ class KioskStateMachine(
             elapsedRealtimeMs = event.nowMs,
             confidence = state.confidence,
         )
-        val cooldownUntil = event.wallMs + config.effectiveCooldownMs
+        val cooldownUntil = event.wallMs + config.effectivePunchCooldownMs
         memoryCooldowns[state.employeeId] = cooldownUntil
+        val lastInfo = LastPunchInfo(event.type, event.wallMs)
+        memoryLastPunches[state.employeeId] = lastInfo
         try {
             cooldownStore?.setCooldownUntilWallMs(state.employeeId, cooldownUntil)
+            cooldownStore?.setLastPunch(state.employeeId, lastInfo)
         } catch (_: RuntimeException) {
-            // Best-effort persistence; in-memory cooldown still applies.
+            // Best-effort persistence; in-memory state still applies.
         }
         val verb = if (event.type == PunchType.IN) "Clocked in" else "Clocked out"
         return Transition(
@@ -280,6 +314,20 @@ class KioskStateMachine(
         val mem = memoryCooldowns[employeeId]
         val until = listOfNotNull(persisted, mem).maxOrNull() ?: return 0L
         val rawRemaining = until - wallMs
-        return rawRemaining.coerceAtMost(config.effectiveCooldownMs).coerceAtLeast(0L)
+        return rawRemaining.coerceAtMost(config.effectivePunchCooldownMs).coerceAtLeast(0L)
+    }
+
+    private fun effectiveLastPunchType(
+        employeeId: String,
+        wallMs: Long,
+    ): PunchType? {
+        val mem = memoryLastPunches[employeeId]
+        val persisted = runCatching { cooldownStore?.getLastPunch(employeeId) }.getOrNull()
+        val latest = listOfNotNull(mem, persisted).maxByOrNull { it.wallMs } ?: return null
+        return if (localDateProvider(latest.wallMs) == localDateProvider(wallMs)) {
+            latest.type
+        } else {
+            null
+        }
     }
 }
