@@ -213,32 +213,37 @@ class MainActivity : ComponentActivity() {
 
     private fun bindCamera() {
         val previewView = previewViewRef ?: return
+        val hasCameraPermission = ContextCompat.checkSelfPermission(
+            this,
+            android.Manifest.permission.CAMERA,
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!hasCameraPermission) return
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener(
             {
-                val provider = future.get()
-                cameraProvider = provider
-                val preview = Preview.Builder().build().apply {
-                    surfaceProvider = previewView.surfaceProvider
-                }
-                val analysis = ImageAnalysis.Builder()
-                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .build()
-                    .apply {
-                        setAnalyzer(
-                            analysisExecutor,
-                            MlKitFaceAnalyzer(
-                                embedder = container.embedder,
-                                shouldRunEmbedder = {
-                                    container.embedder.isModelAvailable &&
-                                        analysisProfile != AnalysisProfile.PAUSED
-                                },
-                                onObservation = ::handleCameraObservation,
-                            ),
-                        )
-                    }
-                provider.unbindAll()
                 runCatching {
+                    val provider = future.get()
+                    cameraProvider = provider
+                    val preview = Preview.Builder().build().apply {
+                        surfaceProvider = previewView.surfaceProvider
+                    }
+                    val analysis = ImageAnalysis.Builder()
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .build()
+                        .apply {
+                            setAnalyzer(
+                                analysisExecutor,
+                                MlKitFaceAnalyzer(
+                                    embedder = container.embedder,
+                                    shouldRunEmbedder = {
+                                        container.embedder.isModelAvailable &&
+                                            analysisProfile != AnalysisProfile.PAUSED
+                                    },
+                                    onObservation = ::handleCameraObservation,
+                                ),
+                            )
+                        }
+                    provider.unbindAll()
                     provider.bindToLifecycle(
                         this,
                         CameraSelector.DEFAULT_FRONT_CAMERA,
