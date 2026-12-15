@@ -105,7 +105,17 @@ class MainActivity : ComponentActivity() {
         kioskLockController.hideSystemBars(this)
         kioskUi = kioskUi.copy(modelMissing = !container.embedder.isModelAvailable)
         ensureDefaultPinAndLoadEmployees()
-        registerKioskBackHandler()
+        // Back never leaves the kiosk: in Admin it returns to the kiosk screen
+        // (re-locking); at the kiosk root it is swallowed instead of finishing
+        // the activity back to the home screen.
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (showAdmin) goBackToKiosk()
+                }
+            },
+        )
         startLoops()
 
         setContent {
@@ -123,7 +133,15 @@ class MainActivity : ComponentActivity() {
                         onBackToKiosk = ::goBackToKiosk,
                         kioskLockState = kioskLockState,
                         onPinKioskNow = { kioskLockState = kioskLockController.tryEnter(this, forcePrompt = true) },
-                        onExitKiosk = ::exitKioskForMaintenance,
+                        onExitKiosk = {
+                            // PIN-gated escape hatch (Admin is PIN-verified):
+                            // release lock task and finish for maintenance.
+                            // Relaunching the app re-enters the kiosk lock.
+                            allowLeaveKiosk = true
+                            kioskLockController.exit(this)
+                            kioskLockState = kioskLockController.state(this)
+                            finish()
+                        },
                         cameraPreview = {
                             AndroidView(factory = ::createCameraPreviewView)
                         },
@@ -158,22 +176,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Back never leaves the kiosk: in Admin it returns to the kiosk screen
-     * (re-locking), at the kiosk root it is swallowed instead of finishing
-     * the activity back to the home screen.
-     */
-    private fun registerKioskBackHandler() {
-        onBackPressedDispatcher.addCallback(
-            this,
-            object : OnBackPressedCallback(true) {
-                override fun handleOnBackPressed() {
-                    if (showAdmin) goBackToKiosk()
-                }
-            },
-        )
-    }
-
     private fun goBackToKiosk() {
         showAdmin = false
         pinVerified = false
@@ -183,18 +185,6 @@ class MainActivity : ComponentActivity() {
         if (!allowLeaveKiosk) {
             kioskLockState = kioskLockController.tryEnter(this, forcePrompt = true)
         }
-    }
-
-    /**
-     * PIN-gated escape hatch (Admin is already PIN-verified when this runs):
-     * releases lock task mode and finishes, so the device can be maintained.
-     * Relaunching the app re-enters the kiosk lock.
-     */
-    private fun exitKioskForMaintenance() {
-        allowLeaveKiosk = true
-        kioskLockController.exit(this)
-        kioskLockState = kioskLockController.state(this)
-        finish()
     }
 
     private fun startLoops() {
@@ -507,7 +497,13 @@ class MainActivity : ComponentActivity() {
         super.onUserLeaveHint()
         if (allowLeaveKiosk || cameraPermissionRequested) return
         if (kioskLockController.isLocked(this)) return
-        runCatching { moveTaskToFront(taskId, 0) }
+        runCatching {
+            startActivity(
+                Intent(this, MainActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
+                ),
+            )
+        }
     }
 
     override fun onDestroy() {

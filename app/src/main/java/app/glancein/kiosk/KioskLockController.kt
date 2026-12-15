@@ -1,6 +1,7 @@
 package app.glancein.kiosk
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Context
@@ -65,17 +66,14 @@ object KioskLockPolicies {
 class KioskLockController {
     private var promptAttempted = false
 
-    fun state(activity: Activity): KioskLockState {
-        if (!isLocked(activity)) return KioskLockState.NOT_LOCKED
-        return if (KioskLockPolicies.isDeviceOwner(activity)) {
-            KioskLockState.DEVICE_OWNER_LOCKED
-        } else {
-            KioskLockState.SCREEN_PINNED
+    fun state(activity: Activity): KioskLockState =
+        when (activity.getSystemService(ActivityManager::class.java)?.lockTaskModeState) {
+            ActivityManager.LOCK_TASK_MODE_LOCKED -> KioskLockState.DEVICE_OWNER_LOCKED
+            ActivityManager.LOCK_TASK_MODE_PINNED -> KioskLockState.SCREEN_PINNED
+            else -> KioskLockState.NOT_LOCKED
         }
-    }
 
-    fun isLocked(activity: Activity): Boolean =
-        activity.lockTaskModeState != Activity.LOCK_TASK_MODE_NONE
+    fun isLocked(activity: Activity): Boolean = state(activity) != KioskLockState.NOT_LOCKED
 
     /**
      * Attempts to enter lock task mode and returns the resulting state.
@@ -114,15 +112,16 @@ class KioskLockController {
             controller.hide(WindowInsets.Type.systemBars())
             controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         } else {
+            val flags = listOf(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY,
+                View.SYSTEM_UI_FLAG_FULLSCREEN,
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION,
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE,
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN,
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION,
+            ).fold(0) { acc, flag -> acc or flag }
             @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = (
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                    View.SYSTEM_UI_FLAG_FULLSCREEN or
-                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                )
+            window.decorView.systemUiVisibility = flags
         }
     }
 }

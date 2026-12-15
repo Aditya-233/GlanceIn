@@ -21,12 +21,10 @@ class AudioFeedback(context: Context) {
         }
     }
 
-    /**
-     * Prefer Indian English (en-IN): its phoneme rules pronounce Latin-spelled
-     * Odia/Hindi names (Aditya, Biswajit, Priyanka) with Indian vowels instead of
-     * Americanizing them. Falls back to en-US, then English, so speech never goes
-     * silent on a device without the en-IN voice data installed.
-     */
+    // Prefer Indian English (en-IN): its phoneme rules pronounce Latin-spelled
+    // Odia/Hindi names (Aditya, Biswajit, Priyanka) with Indian vowels instead of
+    // Americanizing them. Falls back to en-US, then English, so speech never goes
+    // silent on a device without the en-IN voice data installed.
     private fun selectLanguage(): Boolean {
         val engine = tts ?: return false
         val candidates = listOf(
