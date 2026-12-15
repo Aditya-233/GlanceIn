@@ -28,6 +28,7 @@ import androidx.lifecycle.lifecycleScope
 import app.glancein.data.local.EmployeeEntity
 import app.glancein.data.local.OutboxPunchEntity
 import app.glancein.data.ml.MlKitFaceAnalyzer
+import app.glancein.data.sync.SyncWorker
 import app.glancein.kiosk.KioskLockController
 import app.glancein.kiosk.KioskLockPolicies
 import app.glancein.kiosk.KioskLockState
@@ -81,6 +82,7 @@ class MainActivity : ComponentActivity() {
 
     private var kioskUi by mutableStateOf(KioskUiModel())
     private var kioskLockState by mutableStateOf(KioskLockState.NOT_LOCKED)
+    private var pendingSyncCount by mutableStateOf(0)
     private var showAdmin by mutableStateOf(false)
     private var pinVerified by mutableStateOf(false)
     private var pinError by mutableStateOf<String?>(null)
@@ -138,6 +140,14 @@ class MainActivity : ComponentActivity() {
                             kioskLockController.exit(this)
                             kioskLockState = kioskLockController.state(this)
                             finish()
+                        },
+                        pendingSyncCount = pendingSyncCount,
+                        onSyncNow = {
+                            lifecycleScope.launch {
+                                container.syncRunner.flushOnce()
+                                SyncWorker.enqueueImmediateSync(applicationContext)
+                                pendingSyncCount = container.database.outboxDao().getPendingCount()
+                            }
                         },
                         cameraPreview = {
                             AndroidView(factory = ::createCameraPreviewView)
@@ -425,6 +435,11 @@ class MainActivity : ComponentActivity() {
                             ),
                         )
                         container.syncRunner.flushOnce()
+                        // Backstop: if this process dies before the flush above
+                        // lands (or the device is offline), WorkManager runs the
+                        // queued punch as soon as connectivity returns.
+                        SyncWorker.enqueueImmediateSync(applicationContext)
+                        pendingSyncCount = container.database.outboxDao().getPendingCount()
                     }
                 }
                 is KioskEffect.PersistCooldown -> Unit
@@ -469,6 +484,14 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         kioskLockController.hideSystemBars(this)
+        // Drain the offline queue promptly on every foreground return (covers
+        // relaunch after force-stop/kill, when no background work could run),
+        // and keep a CONNECTED-constraint job armed as the backstop.
+        lifecycleScope.launch {
+            container.syncRunner.flushOnce()
+            SyncWorker.enqueueImmediateSync(applicationContext)
+            pendingSyncCount = container.database.outboxDao().getPendingCount()
+        }
         if (!allowLeaveKiosk) {
             // Device Owner re-locks silently on every resume; the screen-pinning
             // prompt is guarded inside the controller so it only shows once.

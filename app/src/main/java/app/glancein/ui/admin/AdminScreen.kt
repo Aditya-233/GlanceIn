@@ -63,6 +63,8 @@ fun AdminScreen(
     kioskLockState: KioskLockState = KioskLockState.NOT_LOCKED,
     onPinKioskNow: () -> Unit = {},
     onExitKiosk: () -> Unit = {},
+    pendingSyncCount: Int = 0,
+    onSyncNow: () -> Unit = {},
     cameraPreview: @Composable () -> Unit = {},
 ) {
     Column(
@@ -91,8 +93,10 @@ fun AdminScreen(
         } else {
             KioskLockSection(
                 state = kioskLockState,
+                pendingSyncCount = pendingSyncCount,
                 onPinKioskNow = onPinKioskNow,
                 onExitKiosk = onExitKiosk,
+                onSyncNow = onSyncNow,
             )
             Spacer(modifier = Modifier.height(20.dp))
             if (enrollmentAngle != null) {
@@ -139,18 +143,27 @@ fun AdminScreen(
 @Composable
 private fun KioskLockSection(
     state: KioskLockState,
+    pendingSyncCount: Int,
     onPinKioskNow: () -> Unit,
     onExitKiosk: () -> Unit,
+    onSyncNow: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Kiosk Lock", style = MaterialTheme.typography.titleMedium)
         Text(state.label, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text = "Pending sync: $pendingSyncCount punch(es) queued on this device.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onPinKioskNow) {
                 Text("Lock Now")
             }
             OutlinedButton(onClick = onExitKiosk) {
                 Text("Exit Kiosk", color = Color(0xFFDC2626))
+            }
+            OutlinedButton(onClick = onSyncNow) {
+                Text("Sync now")
             }
         }
         Text(

@@ -101,3 +101,34 @@ Devanagari/Odia script names — keep enrolled names in Latin spelling.
   no need to use the Back+Recents gesture or reboot.
 - Provisioning a Device Owner on your daily phone is hard to undo; use a
   spare/test device for Level 1.
+
+## Offline punches and sync guarantees
+
+Punches are recorded locally first (Room outbox, status `PENDING`) — face
+matching, enrollment, deletion, the confirmation banner and voice all work
+with no network. Uploads retry until they land in the sheet, with the
+*original* device timestamp preserved:
+
+| Scenario | What happens |
+|---|---|
+| Punch while online | Uploads immediately |
+| Punch while offline | Queued; a one-time WorkManager job with a CONNECTED constraint is armed at punch time and runs as soon as internet returns |
+| App process killed / swiped from Recents (stock Android) | Queue + armed job persist (WorkManager DB); syncs when connectivity returns |
+| Device reboot | WorkManager reschedules its jobs automatically; `BootReceiver` also re-arms sync and relaunches GlanceIn, which flushes on resume |
+| Force-stopped from Settings | **Nothing can run** until the app is launched again (Android stopped-state) — on next launch GlanceIn flushes the queue immediately. Note: on ColorOS/Realme, swiping from Recents may behave like force-stop |
+
+Sync triggers, in order: immediate attempt after each punch → flush on every
+app resume → 60 s in-app loop while running → one-time CONNECTED job → 15 min
+periodic WorkManager backstop. Checkpoints are per-punch (`markSynced` per
+row), and `logId` dedupes on both device and server, so retries can't
+double-post.
+
+Admin (PIN-gated) shows **Pending sync: N** and a **Sync now** button.
+Sync outcomes are logged to logcat under tag `GlanceInSync`
+(`adb logcat -s GlanceInSync`).
+
+**ColorOS/Realme battery setting (important):** set **Settings → Battery →
+GlanceIn → Unrestricted** (a.k.a. "Don't optimize"). Without it, ColorOS
+kills the process in the background and can defer WorkManager jobs well
+beyond their window — punches still aren't lost, but they may not upload
+until the app is opened again.
