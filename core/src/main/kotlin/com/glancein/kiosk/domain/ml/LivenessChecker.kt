@@ -77,6 +77,7 @@ class BlinkPoseLivenessChecker(
 
 class PassiveLivenessChecker(
     private val minFaceWidthPx: Int = DEFAULT_MIN_FACE_WIDTH_PX,
+    private val maxCenterOffset: Float = DEFAULT_MAX_CENTER_OFFSET,
     private val maxYawDeg: Float = DEFAULT_MAX_YAW_DEG,
     private val maxRollDeg: Float = DEFAULT_MAX_ROLL_DEG,
     private val requiredFrames: Int = DEFAULT_REQUIRED_FRAMES,
@@ -134,6 +135,7 @@ class PassiveLivenessChecker(
 
     private fun framingError(obs: FrameObservation): String? = when {
         obs.boundingBoxWidthPx < minFaceWidthPx -> "Move closer to camera"
+        abs(obs.faceCenterOffsetRatio) > maxCenterOffset -> "Center your face"
         abs(obs.eulerY) > maxYawDeg -> "Look straight at camera"
         abs(obs.eulerZ) > maxRollDeg -> "Keep head level"
         else -> null
@@ -155,6 +157,7 @@ class PassiveLivenessChecker(
 
     private companion object {
         const val DEFAULT_MIN_FACE_WIDTH_PX = 150
+        const val DEFAULT_MAX_CENTER_OFFSET = 0.30f
         const val DEFAULT_MAX_YAW_DEG = 18f
         const val DEFAULT_MAX_ROLL_DEG = 15f
         const val DEFAULT_REQUIRED_FRAMES = 4

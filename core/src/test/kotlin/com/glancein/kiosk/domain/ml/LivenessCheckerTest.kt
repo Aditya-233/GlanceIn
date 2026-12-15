@@ -71,6 +71,11 @@ class LivenessCheckerTest {
             assertEquals(LivenessStatus.Pending, checker.evaluate(frame(trackId = 1, yaw = 0f)))
         }
         assertTrue(checker.evaluate(frame(trackId = 1, width = 100)) is LivenessStatus.Rejected)
+        assertTrue(
+            checker.evaluate(
+                frame(trackId = 1).copy(faceCenterOffsetRatio = 0.5f),
+            ) is LivenessStatus.Rejected,
+        )
         assertTrue(checker.evaluate(frame(trackId = 1, yaw = 25f)) is LivenessStatus.Rejected)
         assertTrue(checker.evaluate(frame(trackId = 1, roll = 20f)) is LivenessStatus.Rejected)
         assertEquals(LivenessStatus.Pending, checker.evaluate(frame(trackId = 2, leftEye = 0.8f)))
