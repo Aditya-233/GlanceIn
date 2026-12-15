@@ -16,6 +16,7 @@
         android:name=".GlanceInApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@drawable/ic_glancein"
         android:label="GlanceIn"
         android:supportsRtl="true"
