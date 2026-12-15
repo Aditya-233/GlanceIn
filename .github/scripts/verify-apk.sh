@@ -7,7 +7,7 @@ bt="$(ls -d "$sdk"/build-tools/* | sort -V | tail -1)"
 
 badging="$("$bt/aapt2" dump badging "$apk")"
 grep -q "native-code: 'arm64-v8a'" <<<"$badging" || { echo "ERROR: ABI must be arm64-v8a only"; exit 1; }
-grep -Eq "(^|[[:space:]])(minSdkVersion=|sdkVersion:[[:space:]]*)'26'" <<<"$badging" || {
+grep -Eq "(^|[[:space:]])(minSdkVersion|sdkVersion)[:=][[:space:]]*'26'" <<<"$badging" || {
     echo "ERROR: minSdk must be 26"
     echo "$badging"
     exit 1
