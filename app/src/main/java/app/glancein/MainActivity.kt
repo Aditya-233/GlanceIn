@@ -148,7 +148,12 @@ class MainActivity : ComponentActivity() {
     private fun tryStartLockTask() {
         val dpm = getSystemService(DevicePolicyManager::class.java)
         if (dpm?.isDeviceOwnerApp(packageName) == true) {
-            runCatching { startLockTask() }
+            runCatching {
+                startLockTask()
+            }.fold(
+                onSuccess = {},
+                onFailure = { /* Lock task unavailable */ },
+            )
         }
     }
 
@@ -240,7 +245,10 @@ class MainActivity : ComponentActivity() {
                         preview,
                         analysis,
                     )
-                }
+                }.fold(
+                    onSuccess = {},
+                    onFailure = { /* Camera stall watchdog handles rebind */ },
+                )
             },
             ContextCompat.getMainExecutor(this),
         )

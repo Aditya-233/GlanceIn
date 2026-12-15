@@ -63,7 +63,7 @@ class GlanceInApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        container.hashCode()
+        container.let { /* Eagerly initialize AppContainer */ }
         SyncWorker.schedulePeriodic(this)
     }
 }

@@ -10,11 +10,14 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.glancein.kiosk.domain.admin.EnrollmentAngle
 import com.glancein.kiosk.domain.model.Employee
@@ -101,21 +103,19 @@ fun AdminScreen(
 
 @Composable
 private fun PinGateSection(pinError: String?, onVerifyPin: (String) -> Unit) {
-    var pin by remember { mutableStateOf("") }
+    val pinState = rememberTextFieldState()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(
-            value = pin,
-            onValueChange = { pin = it },
+        OutlinedSecureTextField(
+            state = pinState,
             label = { Text("Enter Admin PIN (default: 0000)") },
-            visualTransformation = PasswordVisualTransformation(),
-            singleLine = true,
+            textObfuscationMode = TextObfuscationMode.Hidden,
             modifier = Modifier.fillMaxWidth(),
         )
         if (pinError != null) {
             Text(pinError, color = Color(0xFFDC2626))
         }
         Button(
-            onClick = { onVerifyPin(pin) },
+            onClick = { onVerifyPin(pinState.text.toString()) },
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text("Unlock Admin Panel")
