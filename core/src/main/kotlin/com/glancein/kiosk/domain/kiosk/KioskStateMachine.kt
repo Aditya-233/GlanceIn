@@ -207,7 +207,11 @@ class KioskStateMachine(
         )
         val cooldownUntil = event.wallMs + config.effectiveCooldownMs
         memoryCooldowns[state.employeeId] = cooldownUntil
-        runCatching { cooldownStore?.setCooldownUntilWallMs(state.employeeId, cooldownUntil) }
+        try {
+            cooldownStore?.setCooldownUntilWallMs(state.employeeId, cooldownUntil)
+        } catch (_: RuntimeException) {
+            // Best-effort persistence; in-memory cooldown still applies.
+        }
         val verb = if (event.type == PunchType.IN) "Clocked in" else "Clocked out"
         return Transition(
             state = KioskState.Confirmed(state.employeeId, state.name, event.type, event.nowMs),

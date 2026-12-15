@@ -100,10 +100,7 @@ fun AdminScreen(
 }
 
 @Composable
-private fun PinGateSection(
-    pinError: String?,
-    onVerifyPin: (String) -> Unit,
-) {
+private fun PinGateSection(pinError: String?, onVerifyPin: (String) -> Unit) {
     var pin by remember { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(

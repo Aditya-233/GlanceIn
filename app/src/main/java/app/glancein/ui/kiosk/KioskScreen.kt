@@ -122,10 +122,7 @@ fun KioskScreenContent(
 }
 
 @Composable
-private fun FaceOvalOverlay(
-    isMatch: Boolean,
-    modifier: Modifier = Modifier,
-) {
+private fun FaceOvalOverlay(isMatch: Boolean, modifier: Modifier = Modifier) {
     val ringColor = if (isMatch) Color(0xFF22C55E) else Color.White.copy(alpha = 0.65f)
     Canvas(modifier = modifier) {
         val ovalWidth = size.width * 0.62f
@@ -142,10 +139,7 @@ private fun FaceOvalOverlay(
 }
 
 @Composable
-private fun StatusPill(
-    text: String,
-    isHighlight: Boolean,
-) {
+private fun StatusPill(text: String, isHighlight: Boolean) {
     Surface(
         shape = RoundedCornerShape(50),
         color = if (isHighlight) Color(0xFF16A34A) else Color.Black.copy(alpha = 0.65f),
@@ -160,11 +154,7 @@ private fun StatusPill(
 }
 
 @Composable
-private fun LockedConfirmationCard(
-    name: String,
-    onClockIn: () -> Unit,
-    onClockOut: () -> Unit,
-) {
+private fun LockedConfirmationCard(name: String, onClockIn: () -> Unit, onClockOut: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
@@ -211,10 +201,7 @@ private fun LockedConfirmationCard(
 }
 
 @Composable
-private fun ConfirmedBanner(
-    name: String,
-    type: PunchType,
-) {
+private fun ConfirmedBanner(name: String, type: PunchType) {
     val label = if (type == PunchType.IN) "Clocked In" else "Clocked Out"
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -232,10 +219,7 @@ private fun ConfirmedBanner(
 }
 
 @Composable
-private fun CooldownBanner(
-    name: String,
-    remainingSec: Long,
-) {
+private fun CooldownBanner(name: String, remainingSec: Long) {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = Color(0xFF1E293B),

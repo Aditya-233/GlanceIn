@@ -249,11 +249,7 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private fun handleCameraObservation(
-        faceCount: Int,
-        observation: FrameObservation?,
-        inferenceMs: Long,
-    ) {
+    private fun handleCameraObservation(faceCount: Int, observation: FrameObservation?, inferenceMs: Long) {
         val now = container.monotonicClock.nowMs()
         cameraWatchdog.onFrame(now)
         if (showAdmin && enrollingName != null) {
@@ -283,10 +279,7 @@ class MainActivity : ComponentActivity() {
         applyTransition(t)
     }
 
-    private fun handleEnrollmentFrame(
-        faceCount: Int,
-        observation: FrameObservation?,
-    ) {
+    private fun handleEnrollmentFrame(faceCount: Int, observation: FrameObservation?) {
         val result = enrollmentGate.processFrame(faceCount, observation, employees)
         when (result) {
             is EnrollmentStepResult.Rejected -> {
@@ -307,10 +300,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun saveNewEmployee(
-        name: String,
-        embeddings: List<FloatArray>,
-    ) {
+    private fun saveNewEmployee(name: String, embeddings: List<FloatArray>) {
         lifecycleScope.launch {
             val id = UUID.randomUUID().toString()
             val flat = FloatArray(embeddings.size * embeddings.first().size)
@@ -350,10 +340,7 @@ class MainActivity : ComponentActivity() {
         applyTransition(t)
     }
 
-    private fun applyTransition(
-        transition: com.glancein.kiosk.domain.kiosk.Transition,
-        overrideHint: String? = null,
-    ) {
+    private fun applyTransition(transition: com.glancein.kiosk.domain.kiosk.Transition, overrideHint: String? = null) {
         kioskUi = kioskUi.copy(
             state = transition.state,
             statusHint = overrideHint ?: when (transition.state) {

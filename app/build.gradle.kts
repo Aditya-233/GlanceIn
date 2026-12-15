@@ -20,7 +20,7 @@ kotlin {
 
 android {
     namespace = "app.glancein"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "app.glancein"
@@ -84,7 +84,6 @@ android {
         checkAllWarnings = true
         abortOnError = true
         checkDependencies = false
-        sarifReport = true
         disable += setOf(
             "GradleDependency",
             "NewerVersionAvailable",
