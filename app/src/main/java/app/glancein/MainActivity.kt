@@ -45,8 +45,8 @@ import com.glancein.kiosk.domain.kiosk.KioskStateMachine
 import com.glancein.kiosk.domain.kiosk.ThermalGuard
 import com.glancein.kiosk.domain.kiosk.ThermalReading
 import com.glancein.kiosk.domain.kiosk.WatchdogAction
-import com.glancein.kiosk.domain.ml.BlinkPoseLivenessChecker
 import com.glancein.kiosk.domain.ml.LivenessStatus
+import com.glancein.kiosk.domain.ml.PassiveLivenessChecker
 import com.glancein.kiosk.domain.model.Employee
 import com.glancein.kiosk.domain.model.FrameObservation
 import com.glancein.kiosk.domain.model.PunchType
@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
     private val stateMachine: KioskStateMachine by lazy {
         KioskStateMachine(config = KioskConfig(), cooldownStore = container.prefs)
     }
-    private val livenessChecker = BlinkPoseLivenessChecker()
+    private val livenessChecker = PassiveLivenessChecker()
     private val thermalGuard = ThermalGuard()
     private val cameraWatchdog = CameraWatchdog()
     private val enrollmentGate = EnrollmentQualityGate()
@@ -240,7 +240,8 @@ class MainActivity : ComponentActivity() {
                                     embedder = container.embedder,
                                     shouldRunEmbedder = {
                                         container.embedder.isModelAvailable &&
-                                            analysisProfile != AnalysisProfile.PAUSED
+                                            analysisProfile != AnalysisProfile.PAUSED &&
+                                            ((showAdmin && enrollingName != null) || livenessChecker.progress >= 0.5f)
                                     },
                                     onObservation = ::handleCameraObservation,
                                 ),
@@ -270,16 +271,23 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (faceCount == 0 || observation == null) {
+            livenessChecker.reset()
             val t = stateMachine.reduce(kioskUi.state, KioskEvent.FaceLost(now))
-            applyTransition(t, "Look at the camera ($inferenceMs ms)")
+            val suffix = if (inferenceMs > 0L) " ($inferenceMs ms)" else ""
+            kioskUi = kioskUi.copy(livenessProgress = 0f)
+            applyTransition(t, "Look at the camera$suffix")
             return
         }
         val liveness = livenessChecker.evaluate(observation)
         if (liveness !is LivenessStatus.LivePassed || observation.embedding == null) {
-            val hint = if (liveness is LivenessStatus.Rejected) liveness.reason else "Blink to verify"
-            kioskUi = kioskUi.copy(statusHint = hint)
+            val hint = if (liveness is LivenessStatus.Rejected) liveness.reason else "Hold steady..."
+            kioskUi = kioskUi.copy(
+                statusHint = hint,
+                livenessProgress = livenessChecker.progress,
+            )
             return
         }
+        kioskUi = kioskUi.copy(livenessProgress = 1f)
         val match = container.faceMatcher.evaluate(
             trackingId = observation.trackingId,
             liveEmbedding = observation.embedding!!,
