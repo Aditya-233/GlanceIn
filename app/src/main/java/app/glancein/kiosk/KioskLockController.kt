@@ -126,9 +126,12 @@ class KioskLockController {
         runCatching {
             val window = activity.window
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val controller = window.insetsController ?: return@runCatching
-                controller.hide(WindowInsets.Type.systemBars())
-                controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                val controller = window.insetsController
+                if (controller != null) {
+                    controller.hide(WindowInsets.Type.systemBars())
+                    controller.systemBarsBehavior =
+                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                }
             } else {
                 val flags = listOf(
                     View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY,
