@@ -51,11 +51,11 @@ import com.glancein.kiosk.domain.model.FrameObservation
 import com.glancein.kiosk.domain.model.PunchType
 import com.glancein.kiosk.domain.security.FloatArrayCodec
 import com.glancein.kiosk.domain.security.PinVerifyResult
+import java.util.UUID
+import java.util.concurrent.Executors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.UUID
-import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
     private lateinit var container: AppContainer

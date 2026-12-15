@@ -6,9 +6,7 @@ import android.media.ToneGenerator
 import android.speech.tts.TextToSpeech
 import java.util.Locale
 
-class AudioFeedback(
-    context: Context,
-) {
+class AudioFeedback(context: Context) {
     private var ttsReady = false
     private var tts: TextToSpeech? = null
     private val toneGenerator = runCatching {

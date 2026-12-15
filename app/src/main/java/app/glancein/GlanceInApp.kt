@@ -18,9 +18,7 @@ import com.glancein.kiosk.domain.security.FloatArrayCodec
 import com.glancein.kiosk.domain.security.PinHasher
 import kotlinx.coroutines.runBlocking
 
-class AppContainer(
-    application: Application,
-) {
+class AppContainer(application: Application) {
     val monotonicClock = MonotonicClock { android.os.SystemClock.elapsedRealtime() }
     val wallClock = WallClock { java.time.Instant.now().toEpochMilli() }
     val database = GlanceInDatabase.create(application)

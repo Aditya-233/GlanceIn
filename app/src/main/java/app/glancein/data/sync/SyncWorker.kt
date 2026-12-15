@@ -17,10 +17,7 @@ import com.glancein.kiosk.domain.sync.PunchUploader
 import com.glancein.kiosk.domain.sync.UploadResult
 import java.util.concurrent.TimeUnit
 
-class OutboxSyncRunner(
-    private val outboxDao: OutboxDao,
-    private val uploader: PunchUploader,
-) {
+class OutboxSyncRunner(private val outboxDao: OutboxDao, private val uploader: PunchUploader) {
     suspend fun flushOnce(): Boolean {
         val pending = outboxDao.getPendingPunches()
         var allSucceeded = true
@@ -50,10 +47,7 @@ class OutboxSyncRunner(
     }
 }
 
-class SyncWorker(
-    appContext: Context,
-    params: WorkerParameters,
-) : CoroutineWorker(appContext, params) {
+class SyncWorker(appContext: Context, params: WorkerParameters) : CoroutineWorker(appContext, params) {
     override suspend fun doWork(): Result {
         val container = (applicationContext as GlanceInApp).container
         val ok = container.syncRunner.flushOnce()

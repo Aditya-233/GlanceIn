@@ -13,11 +13,8 @@ import kotlinx.coroutines.runBlocking
 
 private val Context.glanceInDataStore: DataStore<Preferences> by preferencesDataStore(name = "glancein_prefs")
 
-class DataStorePrefs(
-    private val context: Context,
-) : CooldownStore {
-    suspend fun getAdminPinHash(): String? =
-        context.glanceInDataStore.data.first()[KEY_ADMIN_PIN_HASH]
+class DataStorePrefs(private val context: Context) : CooldownStore {
+    suspend fun getAdminPinHash(): String? = context.glanceInDataStore.data.first()[KEY_ADMIN_PIN_HASH]
 
     suspend fun setAdminPinHash(hash: String) {
         context.glanceInDataStore.edit { prefs ->
@@ -25,8 +22,7 @@ class DataStorePrefs(
         }
     }
 
-    suspend fun getWebhookUrl(): String =
-        context.glanceInDataStore.data.first()[KEY_WEBHOOK_URL].orEmpty()
+    suspend fun getWebhookUrl(): String = context.glanceInDataStore.data.first()[KEY_WEBHOOK_URL].orEmpty()
 
     suspend fun setWebhookUrl(url: String) {
         context.glanceInDataStore.edit { prefs ->
@@ -34,8 +30,7 @@ class DataStorePrefs(
         }
     }
 
-    suspend fun getWebhookSecret(): String =
-        context.glanceInDataStore.data.first()[KEY_WEBHOOK_SECRET].orEmpty()
+    suspend fun getWebhookSecret(): String = context.glanceInDataStore.data.first()[KEY_WEBHOOK_SECRET].orEmpty()
 
     suspend fun setWebhookSecret(secret: String) {
         context.glanceInDataStore.edit { prefs ->
@@ -47,10 +42,7 @@ class DataStorePrefs(
         context.glanceInDataStore.data.first()[cooldownKey(employeeId)]
     }
 
-    override fun setCooldownUntilWallMs(
-        employeeId: String,
-        untilWallMs: Long,
-    ) {
+    override fun setCooldownUntilWallMs(employeeId: String, untilWallMs: Long) {
         runBlocking {
             context.glanceInDataStore.edit { prefs ->
                 prefs[cooldownKey(employeeId)] = untilWallMs
@@ -58,8 +50,7 @@ class DataStorePrefs(
         }
     }
 
-    private fun cooldownKey(employeeId: String): Preferences.Key<Long> =
-        longPreferencesKey("cooldown_$employeeId")
+    private fun cooldownKey(employeeId: String): Preferences.Key<Long> = longPreferencesKey("cooldown_$employeeId")
 
     private companion object {
         val KEY_ADMIN_PIN_HASH = stringPreferencesKey("admin_pin_hash")

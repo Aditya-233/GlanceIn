@@ -5,6 +5,8 @@ import com.glancein.kiosk.domain.model.PunchRecord
 import com.glancein.kiosk.domain.model.PunchType
 import com.glancein.kiosk.domain.sync.PunchUploader
 import com.glancein.kiosk.domain.sync.UploadResult
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -14,8 +16,6 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.io.IOException
-import java.util.concurrent.TimeUnit
 
 @Serializable
 private data class AppsScriptPunchDto(
@@ -85,10 +85,7 @@ class AppsScriptPunchUploader(
         return postJson(url, bodyJson)
     }
 
-    private suspend fun postJson(
-        url: String,
-        bodyJson: String,
-    ): UploadResult = withContext(Dispatchers.IO) {
+    private suspend fun postJson(url: String, bodyJson: String): UploadResult = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url(url)
             .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
@@ -119,12 +116,11 @@ class AppsScriptPunchUploader(
     companion object {
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
 
-        fun defaultClient(): OkHttpClient =
-            OkHttpClient.Builder()
-                .followRedirects(true)
-                .followSslRedirects(true)
-                .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(20, TimeUnit.SECONDS)
-                .build()
+        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .build()
     }
 }

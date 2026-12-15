@@ -95,11 +95,10 @@ abstract class GlanceInDatabase : RoomDatabase() {
     abstract fun outboxDao(): OutboxDao
 
     companion object {
-        fun create(context: Context): GlanceInDatabase =
-            Room.databaseBuilder(
-                context.applicationContext,
-                GlanceInDatabase::class.java,
-                "glancein.db",
-            ).build()
+        fun create(context: Context): GlanceInDatabase = Room.databaseBuilder(
+            context.applicationContext,
+            GlanceInDatabase::class.java,
+            "glancein.db",
+        ).build()
     }
 }

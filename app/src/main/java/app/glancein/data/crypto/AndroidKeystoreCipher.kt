@@ -9,13 +9,8 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-class AndroidKeystoreCipher(
-    private val keyAlias: String = DEFAULT_KEY_ALIAS,
-) : EmbeddingCipher {
-    override fun encrypt(
-        plain: ByteArray,
-        aad: ByteArray,
-    ): ByteArray {
+class AndroidKeystoreCipher(private val keyAlias: String = DEFAULT_KEY_ALIAS) : EmbeddingCipher {
+    override fun encrypt(plain: ByteArray, aad: ByteArray): ByteArray {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         if (aad.isNotEmpty()) {
@@ -30,10 +25,7 @@ class AndroidKeystoreCipher(
         }
     }
 
-    override fun decrypt(
-        cipher: ByteArray,
-        aad: ByteArray,
-    ): ByteArray {
+    override fun decrypt(cipher: ByteArray, aad: ByteArray): ByteArray {
         require(cipher.size > 1) { "Invalid ciphertext payload" }
         val ivLen = cipher[0].toInt() and 0xFF
         require(cipher.size > 1 + ivLen) { "Truncated ciphertext payload" }

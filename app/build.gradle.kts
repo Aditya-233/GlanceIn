@@ -21,6 +21,7 @@ kotlin {
 android {
     namespace = "app.glancein"
     compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "app.glancein"
