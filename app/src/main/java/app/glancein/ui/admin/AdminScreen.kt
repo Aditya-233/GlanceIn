@@ -73,20 +73,7 @@ fun AdminScreen(
             .statusBarsPadding()
             .padding(20.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "GlanceIn Admin",
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            OutlinedButton(onClick = onBackToKiosk) {
-                Text("Back to Kiosk")
-            }
-        }
-        Spacer(modifier = Modifier.height(16.dp))
+        AdminHeader(onBackToKiosk = onBackToKiosk)
 
         if (!isPinVerified) {
             PinGateSection(pinError = pinError, onVerifyPin = onVerifyPin)
@@ -137,6 +124,24 @@ fun AdminScreen(
             }
         }
     }
+}
+
+@Composable
+private fun AdminHeader(onBackToKiosk: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "GlanceIn Admin",
+            style = MaterialTheme.typography.headlineSmall,
+        )
+        OutlinedButton(onClick = onBackToKiosk) {
+            Text("Back to Kiosk")
+        }
+    }
+    Spacer(modifier = Modifier.height(16.dp))
 }
 
 @Suppress("ComposableLambdaParameterNaming")
