@@ -49,14 +49,14 @@ fun KioskScreenContent(
     onClockOut: () -> Unit,
     onAdminLongPress: () -> Unit,
     modifier: Modifier = Modifier,
-    cameraPreviewSlot: @Composable () -> Unit = {},
+    content: @Composable () -> Unit = {},
 ) {
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(Color.Black),
     ) {
-        cameraPreviewSlot()
+        content()
 
         FaceOvalOverlay(
             isMatch = ui.state is KioskState.Locked || ui.state is KioskState.Confirmed,

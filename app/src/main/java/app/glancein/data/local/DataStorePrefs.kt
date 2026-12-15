@@ -11,7 +11,7 @@ import com.glancein.kiosk.domain.kiosk.CooldownStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
-private val Context.glanceInDataStore: DataStore<Preferences> by preferencesDataStore(name = "glancein_prefs")
+internal val Context.glanceInDataStore: DataStore<Preferences> by preferencesDataStore(name = "glancein_prefs")
 
 class DataStorePrefs(private val context: Context) : CooldownStore {
     suspend fun getAdminPinHash(): String? = context.glanceInDataStore.data.first()[KEY_ADMIN_PIN_HASH]

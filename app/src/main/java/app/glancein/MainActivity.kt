@@ -120,7 +120,7 @@ class MainActivity : ComponentActivity() {
                         onClockIn = { onPunchButton(PunchType.IN) },
                         onClockOut = { onPunchButton(PunchType.OUT) },
                         onAdminLongPress = { showAdmin = true },
-                        cameraPreviewSlot = {
+                        content = {
                             AndroidView(
                                 factory = { ctx ->
                                     PreviewView(ctx).also { pv ->

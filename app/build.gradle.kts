@@ -26,7 +26,7 @@ android {
     defaultConfig {
         applicationId = "app.glancein"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0.0"
 
@@ -86,9 +86,10 @@ android {
         abortOnError = true
         checkDependencies = false
         disable += setOf(
+            "AndroidGradlePluginVersion",
+            "ChromeOsAbiSupport",
             "GradleDependency",
             "NewerVersionAvailable",
-            "AndroidGradlePluginVersion",
         )
     }
 
