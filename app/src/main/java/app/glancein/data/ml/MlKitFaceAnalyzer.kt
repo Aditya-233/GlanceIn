@@ -50,42 +50,9 @@ class MlKitFaceAnalyzer(
             .addOnSuccessListener { faces ->
                 if (faces.isEmpty()) {
                     onObservation(0, null, 0L)
-                    return@addOnSuccessListener
-                }
-                val primary = faces.maxByOrNull { it.boundingBox.width() } ?: faces.first()
-                val landmarks = extractLandmarks(primary)
-                val centerX = primary.boundingBox.exactCenterX()
-                val offsetRatio = abs(centerX - inputImage.width / 2f) / (inputImage.width / 2f).coerceAtLeast(1f)
-
-                var inferenceMs = 0L
-                val embedding = if (landmarks != null && shouldRunEmbedder()) {
-                    val t0 = SystemClock.elapsedRealtime()
-                    val bitmap = imageProxy.toBitmap()
-                    val rgb = bitmapToRgbBytes(bitmap)
-                    val aligned = FaceAligner.align(rgb, bitmap.width, bitmap.height, landmarks)
-                    val vec = embedder.embed(aligned)
-                    inferenceMs = SystemClock.elapsedRealtime() - t0
-                    vec
                 } else {
-                    null
+                    processDetectedFaces(faces, inputImage, imageProxy, nowMs, wallMs)
                 }
-
-                val obs = FrameObservation(
-                    trackingId = primary.trackingId ?: -1,
-                    boundingBoxWidthPx = primary.boundingBox.width(),
-                    faceCenterOffsetRatio = offsetRatio,
-                    eulerX = primary.headEulerAngleX,
-                    eulerY = primary.headEulerAngleY,
-                    eulerZ = primary.headEulerAngleZ,
-                    leftEyeOpenProb = primary.leftEyeOpenProbability ?: -1f,
-                    rightEyeOpenProb = primary.rightEyeOpenProbability ?: -1f,
-                    blurScore = 0.85f,
-                    lumaScore = 0.5f,
-                    embedding = embedding,
-                    nowMs = nowMs,
-                    wallMs = wallMs,
-                )
-                onObservation(faces.size, obs, inferenceMs)
             }
             .addOnFailureListener {
                 onObservation(0, null, 0L)
@@ -93,6 +60,49 @@ class MlKitFaceAnalyzer(
             .addOnCompleteListener {
                 imageProxy.close()
             }
+    }
+
+    private fun processDetectedFaces(
+        faces: List<Face>,
+        inputImage: InputImage,
+        imageProxy: ImageProxy,
+        nowMs: Long,
+        wallMs: Long,
+    ) {
+        val primary = faces.maxByOrNull { it.boundingBox.width() } ?: faces.first()
+        val landmarks = extractLandmarks(primary)
+        val centerX = primary.boundingBox.exactCenterX()
+        val offsetRatio = abs(centerX - inputImage.width / 2f) / (inputImage.width / 2f).coerceAtLeast(1f)
+
+        var inferenceMs = 0L
+        val embedding = if (landmarks != null && shouldRunEmbedder()) {
+            val t0 = SystemClock.elapsedRealtime()
+            val bitmap = imageProxy.toBitmap()
+            val rgb = bitmapToRgbBytes(bitmap)
+            val aligned = FaceAligner.align(rgb, bitmap.width, bitmap.height, landmarks)
+            val vec = embedder.embed(aligned)
+            inferenceMs = SystemClock.elapsedRealtime() - t0
+            vec
+        } else {
+            null
+        }
+
+        val obs = FrameObservation(
+            trackingId = primary.trackingId ?: -1,
+            boundingBoxWidthPx = primary.boundingBox.width(),
+            faceCenterOffsetRatio = offsetRatio,
+            eulerX = primary.headEulerAngleX,
+            eulerY = primary.headEulerAngleY,
+            eulerZ = primary.headEulerAngleZ,
+            leftEyeOpenProb = primary.leftEyeOpenProbability ?: -1f,
+            rightEyeOpenProb = primary.rightEyeOpenProbability ?: -1f,
+            blurScore = 0.85f,
+            lumaScore = 0.5f,
+            embedding = embedding,
+            nowMs = nowMs,
+            wallMs = wallMs,
+        )
+        onObservation(faces.size, obs, inferenceMs)
     }
 
     private fun extractLandmarks(face: Face): FaceLandmarks? {

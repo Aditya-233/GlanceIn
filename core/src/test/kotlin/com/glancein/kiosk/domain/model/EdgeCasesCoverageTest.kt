@@ -71,5 +71,34 @@ class EdgeCasesCoverageTest {
                 com.glancein.kiosk.domain.kiosk.KioskEvent.FrameObserved(1, MatchResult.NoMatch, 300L, 300L),
             ).state,
         )
+
+        // ThermalGuard API 26 step-up from PAUSED -> MINIMAL -> REDUCED -> NORMAL
+        assertEquals(
+            com.glancein.kiosk.domain.kiosk.AnalysisProfile.MINIMAL,
+            guard.evaluate(com.glancein.kiosk.domain.kiosk.ThermalReading(26, null, 43.9f, 300L)),
+        )
+        assertEquals(
+            com.glancein.kiosk.domain.kiosk.AnalysisProfile.MINIMAL,
+            guard.evaluate(com.glancein.kiosk.domain.kiosk.ThermalReading(26, null, 40.5f, 400L)),
+        )
+        assertEquals(
+            com.glancein.kiosk.domain.kiosk.AnalysisProfile.REDUCED,
+            guard.evaluate(com.glancein.kiosk.domain.kiosk.ThermalReading(26, null, 40.0f, 500L)),
+        )
+        assertEquals(
+            com.glancein.kiosk.domain.kiosk.AnalysisProfile.NORMAL,
+            guard.evaluate(com.glancein.kiosk.domain.kiosk.ThermalReading(26, null, 37.0f, 600L)),
+        )
+
+        // FaceMatcher empty employee embeddings + CooldownNotice Tick
+        assertEquals(
+            MatchResult.NoMatch,
+            matcher.evaluate(5, floatArrayOf(1f, 0f), listOf(Employee("e1", "e1", "Empty", emptyList()))),
+        )
+        val cooldown = com.glancein.kiosk.domain.kiosk.KioskState.CooldownNotice("e1", "Rahul", 5_000L)
+        assertTrue(
+            sm.reduce(cooldown, com.glancein.kiosk.domain.kiosk.KioskEvent.Tick(100L, 100L)).state
+                is com.glancein.kiosk.domain.kiosk.KioskState.CooldownNotice,
+        )
     }
 }

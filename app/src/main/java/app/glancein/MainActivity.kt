@@ -291,8 +291,7 @@ class MainActivity : ComponentActivity() {
                 enrollmentStatus = "Captured ${result.angle.name}"
             }
             is EnrollmentStepResult.Completed -> {
-                val name = enrollingName ?: return
-                saveNewEmployee(name, result.embeddings)
+                enrollingName?.let { saveNewEmployee(it, result.embeddings) }
             }
         }
     }
@@ -374,17 +373,19 @@ class MainActivity : ComponentActivity() {
 
     private fun verifyAdminPin(pin: String) {
         lifecycleScope.launch {
-            val hash = container.prefs.getAdminPinHash() ?: return@launch
-            when (val res = container.pinHasher.verify(pin, hash)) {
-                PinVerifyResult.Success -> {
-                    pinVerified = true
-                    pinError = null
-                }
-                is PinVerifyResult.Invalid -> {
-                    pinError = "Wrong PIN (${res.remainingAttempts} left)"
-                }
-                is PinVerifyResult.LockedOut -> {
-                    pinError = "Locked out for ${res.retryAfterMs / 1000}s"
+            val hash = container.prefs.getAdminPinHash()
+            if (hash != null) {
+                when (val res = container.pinHasher.verify(pin, hash)) {
+                    PinVerifyResult.Success -> {
+                        pinVerified = true
+                        pinError = null
+                    }
+                    is PinVerifyResult.Invalid -> {
+                        pinError = "Wrong PIN (${res.remainingAttempts} left)"
+                    }
+                    is PinVerifyResult.LockedOut -> {
+                        pinError = "Locked out for ${res.retryAfterMs / 1000}s"
+                    }
                 }
             }
         }

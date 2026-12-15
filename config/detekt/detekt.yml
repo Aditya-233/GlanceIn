@@ -55,12 +55,6 @@ style:
   active: true
   BracesOnWhenStatements:
     active: false
-  LabeledExpression:
-    active: false
-  MatchingDeclarationName:
-    active: false
-  OneTopLevelClassOrObjectPerFile:
-    active: false
   UnderscoresInNumericLiterals:
     active: false
   MagicNumber:
