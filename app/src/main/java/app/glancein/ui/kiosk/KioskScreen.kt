@@ -52,6 +52,8 @@ fun KioskScreenContent(
     onClockOut: () -> Unit,
     onAdminLongPress: () -> Unit,
     modifier: Modifier = Modifier,
+    isFrontCamera: Boolean = true,
+    onToggleCamera: () -> Unit = {},
     content: @Composable () -> Unit = {},
 ) {
     Box(
@@ -71,6 +73,13 @@ fun KioskScreenContent(
         AdminHotspot(
             onAdminLongPress = onAdminLongPress,
             modifier = Modifier.align(Alignment.TopEnd),
+        )
+
+        // Camera facing toggle: top-left mirror of the admin hotspot
+        CameraToggleButton(
+            isFrontCamera = isFrontCamera,
+            onToggleCamera = onToggleCamera,
+            modifier = Modifier.align(Alignment.TopStart),
         )
 
         Column(
@@ -181,6 +190,31 @@ private fun AdminHotspot(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun CameraToggleButton(
+    isFrontCamera: Boolean,
+    onToggleCamera: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onToggleCamera,
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+        color = Color(0xFF0A0A0B).copy(alpha = 0.7f),
+        modifier = modifier
+            .statusBarsPadding()
+            .padding(12.dp)
+            .testTag("btn_toggle_camera"),
+    ) {
+        Text(
+            text = if (isFrontCamera) "Front" else "Back",
+            color = Color(0xFFE4E4E7),
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+        )
     }
 }
 

@@ -99,6 +99,7 @@ class MainActivity : ComponentActivity() {
 
     private var kioskUi by mutableStateOf(KioskUiModel())
     private var pendingSyncCount by mutableStateOf(0)
+    private var isFrontCamera by mutableStateOf(true)
     private var showAdmin by mutableStateOf(false)
     private var pinVerified by mutableStateOf(false)
     private var pinError by mutableStateOf<String?>(null)
@@ -158,6 +159,11 @@ class MainActivity : ComponentActivity() {
                         onClockIn = { onPunchButton(PunchType.IN) },
                         onClockOut = { onPunchButton(PunchType.OUT) },
                         onAdminLongPress = { showAdmin = true },
+                        isFrontCamera = isFrontCamera,
+                        onToggleCamera = {
+                            isFrontCamera = !isFrontCamera
+                            bindCamera()
+                        },
                         content = {
                             AndroidView(factory = ::createCameraPreviewView)
                         },
@@ -278,9 +284,20 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     provider.unbindAll()
+                    val preferred = if (isFrontCamera) {
+                        CameraSelector.DEFAULT_FRONT_CAMERA
+                    } else {
+                        CameraSelector.DEFAULT_BACK_CAMERA
+                    }
+                    val fallback = if (isFrontCamera) {
+                        CameraSelector.DEFAULT_BACK_CAMERA
+                    } else {
+                        CameraSelector.DEFAULT_FRONT_CAMERA
+                    }
+                    val selector = if (provider.hasCamera(preferred)) preferred else fallback
                     provider.bindToLifecycle(
                         this,
-                        CameraSelector.DEFAULT_FRONT_CAMERA,
+                        selector,
                         preview,
                         analysis,
                     )

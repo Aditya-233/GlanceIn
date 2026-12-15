@@ -64,6 +64,24 @@ class KioskScreenTest {
     }
 
     @Test
+    fun cameraToggleShowsFacingAndInvokesCallback() {
+        var toggled = false
+        composeRule.setContent {
+            KioskScreenContent(
+                ui = KioskUiModel(),
+                onClockIn = {},
+                onClockOut = {},
+                onAdminLongPress = {},
+                isFrontCamera = true,
+                onToggleCamera = { toggled = true },
+            )
+        }
+        composeRule.onNodeWithText("Front").assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_toggle_camera").performClick()
+        assertTrue(toggled)
+    }
+
+    @Test
     fun cooldownStateShowsBannerWithoutButtons() {
         composeRule.setContent {
             KioskScreenContent(
