@@ -102,7 +102,11 @@ fun AdminScreen(
                 onStartEnrollment = onStartEnrollment,
             )
             Spacer(modifier = Modifier.height(20.dp))
-            Text("Enrolled Employees (${employees.size})", style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = "Enrolled Employees (${employees.size})",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
             Spacer(modifier = Modifier.height(8.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(employees, key = { it.id }) { emp ->
@@ -148,7 +152,8 @@ private fun AdminHeader(onBackToKiosk: () -> Unit) {
     ) {
         Text(
             text = "GlanceIn Admin",
-            style = MaterialTheme.typography.headlineSmall,
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onBackground,
         )
         OutlinedButton(onClick = onBackToKiosk) {
             Text(text = "Back to Kiosk", maxLines = 1)
@@ -166,9 +171,18 @@ private fun KioskLockSection(
     onExitKiosk: () -> Unit,
     onSyncNow: () -> Unit,
 ) {
+    // Texts set colors explicitly: Compose's default LocalContentColor is black.
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Kiosk Lock", style = MaterialTheme.typography.titleMedium)
-        Text(state.label, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text = "Kiosk Lock",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            text = state.label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
         Text(
             text = "Pending sync: $pendingSyncCount punch(es) queued on this device.",
             style = MaterialTheme.typography.bodyMedium,
@@ -258,7 +272,11 @@ private fun AddEmployeeSection(
             )
         }
         if (enrollmentStatus != null) {
-            Text(enrollmentStatus, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                text = enrollmentStatus,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
         }
     }
 }
