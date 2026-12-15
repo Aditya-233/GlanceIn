@@ -102,7 +102,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        kioskLockController.hideSystemBars(this)
+        // Note: hideSystemBars is applied in onResume/onWindowFocusChanged, not
+        // here: window.insetsController NPEs in onCreate on API 30 before the
+        // DecorView exists (verified on device; see KioskLockController).
         kioskUi = kioskUi.copy(modelMissing = !container.embedder.isModelAvailable)
         ensureDefaultPinAndLoadEmployees()
         startLoops()

@@ -119,21 +119,30 @@ class KioskLockController {
      */
     @Suppress("DEPRECATION")
     fun hideSystemBars(activity: Activity) {
-        val window = activity.window
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val controller = window.insetsController ?: return
-            controller.hide(WindowInsets.Type.systemBars())
-            controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        } else {
-            val flags = listOf(
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY,
-                View.SYSTEM_UI_FLAG_FULLSCREEN,
-                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION,
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE,
-                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN,
-                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION,
-            ).fold(0) { acc, flag -> acc or flag }
-            window.decorView.systemUiVisibility = flags
-        }
+        // Defensive: on API 30 window.insetsController itself can throw NPE
+        // while the DecorView is unresolved (early lifecycle / some OEM
+        // builds). Callers invoke this from onResume/onWindowFocusChanged
+        // where the decor exists; swallow and let the next call retry.
+        runCatching {
+            val window = activity.window
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val controller = window.insetsController ?: return@runCatching
+                controller.hide(WindowInsets.Type.systemBars())
+                controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            } else {
+                val flags = listOf(
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY,
+                    View.SYSTEM_UI_FLAG_FULLSCREEN,
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION,
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE,
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN,
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION,
+                ).fold(0) { acc, flag -> acc or flag }
+                window.decorView.systemUiVisibility = flags
+            }
+        }.fold(
+            onSuccess = {},
+            onFailure = { /* DecorView not ready yet; a later call retries */ },
+        )
     }
 }
