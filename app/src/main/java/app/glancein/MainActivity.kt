@@ -372,9 +372,9 @@ class MainActivity : ComponentActivity() {
     private fun applyTransition(transition: com.glancein.kiosk.domain.kiosk.Transition, overrideHint: String? = null) {
         kioskUi = kioskUi.copy(
             state = transition.state,
-            statusHint = overrideHint ?: when (transition.state) {
+            statusHint = overrideHint ?: when (val nextState = transition.state) {
                 is KioskState.Locked -> {
-                    if (transition.state.lastPunchType == PunchType.IN) {
+                    if (nextState.lastPunchType == PunchType.IN) {
                         "Tap Clock Out"
                     } else {
                         "Tap Clock In"

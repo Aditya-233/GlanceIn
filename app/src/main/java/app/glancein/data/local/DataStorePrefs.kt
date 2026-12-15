@@ -54,10 +54,10 @@ class DataStorePrefs(private val context: Context) : CooldownStore {
 
     override fun getLastPunch(employeeId: String): LastPunchInfo? = runBlocking {
         val prefs = context.glanceInDataStore.data.first()
-        val typeName = prefs[lastPunchTypeKey(employeeId)] ?: return@runBlocking null
-        val wallMs = prefs[lastPunchWallKey(employeeId)] ?: return@runBlocking null
-        val type = runCatching { PunchType.valueOf(typeName) }.getOrNull() ?: return@runBlocking null
-        LastPunchInfo(type = type, wallMs = wallMs)
+        val typeName = prefs[lastPunchTypeKey(employeeId)]
+        val wallMs = prefs[lastPunchWallKey(employeeId)]
+        val type = typeName?.let { runCatching { PunchType.valueOf(it) }.getOrNull() }
+        if (type != null && wallMs != null) LastPunchInfo(type = type, wallMs = wallMs) else null
     }
 
     override fun setLastPunch(employeeId: String, info: LastPunchInfo) {
