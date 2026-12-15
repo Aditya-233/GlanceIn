@@ -19,9 +19,11 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -61,6 +63,29 @@ import java.util.concurrent.Executors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+// Near-black developer-tool dark scheme (Vercel/Linear style): monochrome
+// surfaces with a white primary, zinc text ramp, hairline outlines.
+private val GlanceInDarkColors = darkColorScheme(
+    primary = Color.White,
+    onPrimary = Color.Black,
+    primaryContainer = Color(0xFF27272A),
+    onPrimaryContainer = Color(0xFFFAFAFA),
+    secondary = Color(0xFFA1A1AA),
+    onSecondary = Color.Black,
+    background = Color(0xFF050505),
+    onBackground = Color(0xFFF4F4F5),
+    surface = Color(0xFF0A0A0B),
+    onSurface = Color(0xFFF4F4F5),
+    surfaceVariant = Color(0xFF131316),
+    onSurfaceVariant = Color(0xFFA1A1AA),
+    outline = Color(0xFF3F3F46),
+    outlineVariant = Color(0xFF27272A),
+    error = Color(0xFFF87171),
+    onError = Color.Black,
+    errorContainer = Color(0xFF450A0A),
+    onErrorContainer = Color(0xFFFECACA),
+)
 
 class MainActivity : ComponentActivity() {
     private val container: AppContainer by lazy { (application as GlanceInApp).container }
@@ -112,7 +137,7 @@ class MainActivity : ComponentActivity() {
         startLoops()
 
         setContent {
-            MaterialTheme {
+            MaterialTheme(colorScheme = GlanceInDarkColors) {
                 // Back never leaves the kiosk: in Admin it returns to the kiosk
                 // screen (re-locking); at the kiosk root it is swallowed instead
                 // of finishing the activity back to the home screen.

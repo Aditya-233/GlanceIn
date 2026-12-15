@@ -1,5 +1,6 @@
 package app.glancein.ui.admin
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
@@ -70,6 +72,7 @@ fun AdminScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .background(Color(0xFF050505))
             .statusBarsPadding()
             .padding(20.dp),
     ) {
@@ -103,7 +106,14 @@ fun AdminScreen(
             Spacer(modifier = Modifier.height(8.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(employees, key = { it.id }) { emp ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        ),
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -112,9 +122,12 @@ fun AdminScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(emp.name, style = MaterialTheme.typography.bodyLarge)
-                            Button(
+                            OutlinedButton(
                                 onClick = { onDeleteEmployee(emp.id) },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = Color(0xFFF87171),
+                                ),
+                                border = BorderStroke(1.dp, Color(0xFFF87171).copy(alpha = 0.35f)),
                             ) {
                                 Text("Delete")
                             }
@@ -138,7 +151,7 @@ private fun AdminHeader(onBackToKiosk: () -> Unit) {
             style = MaterialTheme.typography.headlineSmall,
         )
         OutlinedButton(onClick = onBackToKiosk) {
-            Text("Back to Kiosk")
+            Text(text = "Back to Kiosk", maxLines = 1)
         }
     }
     Spacer(modifier = Modifier.height(16.dp))
@@ -159,22 +172,28 @@ private fun KioskLockSection(
         Text(
             text = "Pending sync: $pendingSyncCount punch(es) queued on this device.",
             style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onPinKioskNow) {
                 Text("Lock Now")
             }
-            OutlinedButton(onClick = onExitKiosk) {
-                Text("Exit Kiosk", color = Color(0xFFDC2626))
+            OutlinedButton(
+                onClick = onExitKiosk,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFF87171)),
+                border = BorderStroke(1.dp, Color(0xFFF87171).copy(alpha = 0.35f)),
+            ) {
+                Text("Exit Kiosk")
             }
-            OutlinedButton(onClick = onSyncNow) {
-                Text("Sync now")
-            }
+        }
+        OutlinedButton(onClick = onSyncNow) {
+            Text("Sync now")
         }
         Text(
             text = "Exit Kiosk leaves the app for maintenance (PIN already verified). " +
                 "Relaunching GlanceIn re-locks it.",
             style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -190,7 +209,7 @@ private fun PinGateSection(pinError: String?, onVerifyPin: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth(),
         )
         if (pinError != null) {
-            Text(pinError, color = Color(0xFFDC2626))
+            Text(pinError, color = Color(0xFFF87171))
         }
         Button(
             onClick = { onVerifyPin(pinState.text.toString()) },

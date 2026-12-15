@@ -1,5 +1,6 @@
 package app.glancein.ui.kiosk
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -32,6 +33,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.glancein.kiosk.domain.kiosk.KioskState
 import com.glancein.kiosk.domain.model.PunchType
@@ -55,7 +57,7 @@ fun KioskScreenContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black),
+            .background(Color(0xFF050505)),
     ) {
         content()
 
@@ -121,28 +123,33 @@ private fun FaceOvalOverlay(
     progress: Float,
     modifier: Modifier = Modifier,
 ) {
-    val ringColor = if (isMatch) Color(0xFF22C55E) else Color.White.copy(alpha = 0.45f)
+    val ringColor = if (isMatch) Color(0xFF10B981) else Color.White.copy(alpha = 0.35f)
     Canvas(modifier = modifier) {
         val ovalWidth = size.width * 0.62f
         val ovalHeight = ovalWidth * 1.32f
         val left = (size.width - ovalWidth) / 2f
         val top = (size.height - ovalHeight) / 2.4f
         drawOval(
+            color = ringColor.copy(alpha = 0.05f),
+            topLeft = Offset(left, top),
+            size = Size(ovalWidth, ovalHeight),
+        )
+        drawOval(
             color = ringColor,
             topLeft = Offset(left, top),
             size = Size(ovalWidth, ovalHeight),
-            style = Stroke(width = 6f),
+            style = Stroke(width = 5f),
         )
         val clamped = progress.coerceIn(0f, 1f)
         if (!isMatch && clamped > 0f) {
             drawArc(
-                color = Color(0xFF22C55E),
+                color = Color.White.copy(alpha = 0.9f),
                 startAngle = -90f,
                 sweepAngle = 360f * clamped,
                 useCenter = false,
                 topLeft = Offset(left, top),
                 size = Size(ovalWidth, ovalHeight),
-                style = Stroke(width = 10f),
+                style = Stroke(width = 8f),
             )
         }
     }
@@ -164,12 +171,13 @@ private fun AdminHotspot(
     ) {
         Surface(
             shape = RoundedCornerShape(50),
-            color = Color.Black.copy(alpha = 0.45f),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+            color = Color(0xFF0A0A0B).copy(alpha = 0.7f),
             modifier = Modifier.align(Alignment.Center),
         ) {
             Text(
                 text = "•••",
-                color = Color.White,
+                color = Color(0xFFA1A1AA),
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
@@ -185,7 +193,15 @@ private fun StatusPill(
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
-        color = if (isHighlight) Color(0xFF16A34A) else Color.Black.copy(alpha = 0.65f),
+        border = BorderStroke(
+            1.dp,
+            if (isHighlight) {
+                Color(0xFF10B981).copy(alpha = 0.35f)
+            } else {
+                Color.White.copy(alpha = 0.08f)
+            },
+        ),
+        color = if (isHighlight) Color(0xFF022C22) else Color(0xFF0A0A0B).copy(alpha = 0.72f),
     ) {
         Text(
             text = text,
@@ -206,7 +222,8 @@ private fun LockedConfirmationCard(
     val isClockedIn = lastPunchType == PunchType.IN
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF0A0A0B)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
         shape = RoundedCornerShape(20.dp),
     ) {
         Column(
@@ -218,6 +235,7 @@ private fun LockedConfirmationCard(
                 color = Color.White,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.02).em,
             )
             Spacer(modifier = Modifier.height(16.dp))
             if (isClockedIn) {
@@ -227,9 +245,17 @@ private fun LockedConfirmationCard(
                         .fillMaxWidth()
                         .height(64.dp)
                         .testTag("btn_clock_out"),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDC2626)),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFFDC2626),
+                        contentColor = Color.White,
+                    ),
                 ) {
-                    Text("CLOCK OUT", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "CLOCK OUT",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.06.em,
+                    )
                 }
             } else {
                 Button(
@@ -238,9 +264,17 @@ private fun LockedConfirmationCard(
                         .fillMaxWidth()
                         .height(64.dp)
                         .testTag("btn_clock_in"),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF10B981),
+                        contentColor = Color.Black,
+                    ),
                 ) {
-                    Text("CLOCK IN", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        text = "CLOCK IN",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.06.em,
+                    )
                 }
             }
         }
@@ -252,12 +286,13 @@ private fun ConfirmedBanner(name: String, type: PunchType) {
     val label = if (type == PunchType.IN) "Clocked In" else "Clocked Out"
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF16A34A),
+        border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.35f)),
+        color = Color(0xFF022C22),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Text(
             text = "$label — $name",
-            color = Color.White,
+            color = Color(0xFF6EE7B7),
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(20.dp),
@@ -269,14 +304,15 @@ private fun ConfirmedBanner(name: String, type: PunchType) {
 private fun CooldownBanner(name: String, remainingSec: Long) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF1E293B),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+        color = Color(0xFF0A0A0B),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("cooldown_banner"),
     ) {
         Text(
             text = "$name already punched — wait ${remainingSec}s",
-            color = Color.White,
+            color = Color(0xFFD4D4D8),
             fontSize = 18.sp,
             modifier = Modifier.padding(20.dp),
         )
