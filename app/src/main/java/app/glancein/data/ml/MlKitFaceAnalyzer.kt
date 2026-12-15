@@ -1,6 +1,7 @@
 package app.glancein.data.ml
 
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.camera.core.ExperimentalGetImage
@@ -84,9 +85,9 @@ class MlKitFaceAnalyzer(
         var inferenceMs = 0L
         val embedding = if (landmarks != null && shouldRunEmbedder()) {
             val t0 = SystemClock.elapsedRealtime()
-            val bitmap = imageProxy.toBitmap()
-            val rgb = bitmapToRgbBytes(bitmap)
-            val aligned = FaceAligner.align(rgb, bitmap.width, bitmap.height, landmarks)
+            val uprightBitmap = rotateBitmap(imageProxy.toBitmap(), inputImage.rotationDegrees)
+            val rgb = bitmapToRgbBytes(uprightBitmap)
+            val aligned = FaceAligner.align(rgb, uprightBitmap.width, uprightBitmap.height, landmarks)
             val vec = embedder.embed(aligned)
             inferenceMs = SystemClock.elapsedRealtime() - t0
             vec
@@ -147,6 +148,12 @@ class MlKitFaceAnalyzer(
             rgb[out + 2] = raw[base + 2]
         }
         return rgb
+    }
+
+    private fun rotateBitmap(bitmap: Bitmap, degrees: Int): Bitmap {
+        if (degrees == 0) return bitmap
+        val matrix = Matrix().apply { postRotate(degrees.toFloat()) }
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
     }
 
     private companion object {

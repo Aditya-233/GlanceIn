@@ -34,6 +34,7 @@ import app.glancein.ui.kiosk.KioskUiModel
 import com.glancein.kiosk.domain.admin.EnrollmentAngle
 import com.glancein.kiosk.domain.admin.EnrollmentQualityGate
 import com.glancein.kiosk.domain.admin.EnrollmentStepResult
+import com.glancein.kiosk.domain.admin.QualityRejection
 import com.glancein.kiosk.domain.kiosk.AnalysisProfile
 import com.glancein.kiosk.domain.kiosk.CameraWatchdog
 import com.glancein.kiosk.domain.kiosk.KioskConfig
@@ -295,6 +296,12 @@ class MainActivity : ComponentActivity() {
         val result = enrollmentGate.processFrame(faceCount, observation, employees)
         when (result) {
             is EnrollmentStepResult.Rejected -> {
+                if (result.reason == QualityRejection.NOT_SAME_PERSON ||
+                    result.reason == QualityRejection.DUPLICATE_EMPLOYEE ||
+                    result.reason == QualityRejection.TIMEOUT
+                ) {
+                    enrollmentAngle = EnrollmentAngle.FRONT
+                }
                 enrollmentStatus = "Adjust: ${result.reason.name}"
             }
             is EnrollmentStepResult.Qualifying -> {
