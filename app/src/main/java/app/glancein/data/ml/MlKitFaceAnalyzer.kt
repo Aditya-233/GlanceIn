@@ -72,7 +72,14 @@ class MlKitFaceAnalyzer(
         val primary = faces.maxByOrNull { it.boundingBox.width() } ?: faces.first()
         val landmarks = extractLandmarks(primary)
         val centerX = primary.boundingBox.exactCenterX()
-        val offsetRatio = abs(centerX - inputImage.width / 2f) / (inputImage.width / 2f).coerceAtLeast(1f)
+        val imageWidth = if (inputImage.rotationDegrees == ROTATION_90 ||
+            inputImage.rotationDegrees == ROTATION_270
+        ) {
+            inputImage.height
+        } else {
+            inputImage.width
+        }
+        val offsetRatio = abs(centerX - imageWidth / 2f) / (imageWidth / 2f).coerceAtLeast(1f)
 
         var inferenceMs = 0L
         val embedding = if (landmarks != null && shouldRunEmbedder()) {
@@ -140,5 +147,10 @@ class MlKitFaceAnalyzer(
             rgb[out + 2] = raw[base + 2]
         }
         return rgb
+    }
+
+    private companion object {
+        const val ROTATION_90 = 90
+        const val ROTATION_270 = 270
     }
 }

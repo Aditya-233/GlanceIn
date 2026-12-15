@@ -1,5 +1,6 @@
 package app.glancein.ui.admin
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import com.glancein.kiosk.domain.admin.EnrollmentAngle
 import com.glancein.kiosk.domain.model.Employee
@@ -39,6 +43,8 @@ import com.glancein.kiosk.domain.model.Employee
 private const val ENROLLMENT_PREVIEW_HEIGHT_DP = 220
 private const val ENROLLMENT_PREVIEW_CORNER_DP = 16
 private const val ENROLLMENT_PREVIEW_SPACING_DP = 12
+private const val OVERLAY_ALPHA = 0.72f
+private const val OVERLAY_CORNER_PERCENT = 50
 
 @Suppress("ComposableLambdaParameterNaming")
 @Composable
@@ -80,15 +86,11 @@ fun AdminScreen(
             PinGateSection(pinError = pinError, onVerifyPin = onVerifyPin)
         } else {
             if (enrollmentAngle != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(ENROLLMENT_PREVIEW_HEIGHT_DP.dp)
-                        .clip(RoundedCornerShape(ENROLLMENT_PREVIEW_CORNER_DP.dp)),
-                ) {
-                    cameraPreview()
-                }
-                Spacer(modifier = Modifier.height(ENROLLMENT_PREVIEW_SPACING_DP.dp))
+                EnrollmentPreviewSection(
+                    enrollmentAngle = enrollmentAngle,
+                    enrollmentStatus = enrollmentStatus,
+                    cameraPreview = cameraPreview,
+                )
             }
             AddEmployeeSection(
                 enrollmentAngle = enrollmentAngle,
@@ -152,6 +154,8 @@ private fun AddEmployeeSection(
     onStartEnrollment: (String) -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedTextField(
             value = name,
@@ -163,6 +167,8 @@ private fun AddEmployeeSection(
         Button(
             onClick = {
                 if (name.isNotBlank()) {
+                    focusManager.clearFocus()
+                    keyboardController?.hide()
                     onStartEnrollment(name.trim())
                     name = ""
                 }
@@ -182,4 +188,41 @@ private fun AddEmployeeSection(
             Text(enrollmentStatus, style = MaterialTheme.typography.bodyMedium)
         }
     }
+}
+
+@Suppress("ComposableLambdaParameterNaming")
+@Composable
+private fun EnrollmentPreviewSection(
+    enrollmentAngle: EnrollmentAngle,
+    enrollmentStatus: String?,
+    cameraPreview: @Composable () -> Unit,
+) {
+    val totalSteps = EnrollmentAngle.entries.size
+    val stepText = "Step ${enrollmentAngle.ordinal + 1}/$totalSteps: ${enrollmentAngle.name}"
+    val label = if (enrollmentStatus.isNullOrBlank()) stepText else "$stepText • $enrollmentStatus"
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(ENROLLMENT_PREVIEW_HEIGHT_DP.dp)
+            .clip(RoundedCornerShape(ENROLLMENT_PREVIEW_CORNER_DP.dp)),
+    ) {
+        cameraPreview()
+        Surface(
+            shape = RoundedCornerShape(OVERLAY_CORNER_PERCENT),
+            color = Color.Black.copy(alpha = OVERLAY_ALPHA),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(8.dp),
+        ) {
+            Text(
+                text = label,
+                color = Color.White,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier
+                    .background(Color.Transparent)
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+    }
+    Spacer(modifier = Modifier.height(ENROLLMENT_PREVIEW_SPACING_DP.dp))
 }
