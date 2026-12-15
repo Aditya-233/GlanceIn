@@ -71,7 +71,16 @@ class LivenessCheckerTest {
             assertEquals(LivenessStatus.Pending, checker.evaluate(frame(trackId = 1, yaw = 0f)))
         }
         assertTrue(checker.evaluate(frame(trackId = 1, width = 100)) is LivenessStatus.Rejected)
+        assertTrue(checker.evaluate(frame(trackId = 1, yaw = 25f)) is LivenessStatus.Rejected)
+        assertTrue(checker.evaluate(frame(trackId = 1, roll = 20f)) is LivenessStatus.Rejected)
+        assertEquals(LivenessStatus.Pending, checker.evaluate(frame(trackId = 2, leftEye = 0.8f)))
+        assertEquals(LivenessStatus.Pending, checker.evaluate(frame(trackId = 2, rightEye = 0.7f)))
+        assertEquals(LivenessStatus.LivePassed, checker.evaluate(frame(trackId = 2, roll = 0.5f)))
+        assertEquals(1f, checker.progress)
+        assertEquals(LivenessStatus.Pending, checker.evaluate(frame(trackId = 3, yaw = 0f)))
         checker.reset()
         assertEquals(0f, checker.progress)
+        val instantChecker = PassiveLivenessChecker(requiredFrames = 0)
+        assertEquals(1f, instantChecker.progress)
     }
 }

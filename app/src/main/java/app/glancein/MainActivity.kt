@@ -241,7 +241,7 @@ class MainActivity : ComponentActivity() {
                                     shouldRunEmbedder = {
                                         container.embedder.isModelAvailable &&
                                             analysisProfile != AnalysisProfile.PAUSED &&
-                                            ((showAdmin && enrollingName != null) || livenessChecker.progress >= 0.5f)
+                                            (showAdmin && enrollingName != null || livenessChecker.progress >= 0.5f)
                                     },
                                     onObservation = ::handleCameraObservation,
                                 ),
