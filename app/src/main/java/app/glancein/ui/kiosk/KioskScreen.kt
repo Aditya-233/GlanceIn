@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -67,24 +68,30 @@ fun KioskScreenContent(
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
+                .statusBarsPadding()
                 .size(72.dp)
                 .testTag("admin_hotspot")
                 .pointerInput(Unit) {
                     detectTapGestures(onLongPress = { onAdminLongPress() })
                 },
         ) {
-            Text(
-                text = "•••",
-                color = Color.White.copy(alpha = 0.35f),
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(8.dp),
-            )
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = Color.Black.copy(alpha = 0.45f),
+                modifier = Modifier.align(Alignment.Center),
+            ) {
+                Text(
+                    text = "•••",
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
         }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
@@ -96,6 +103,9 @@ fun KioskScreenContent(
                     ui.statusHint
                 },
                 isHighlight = ui.state is KioskState.Locked || ui.state is KioskState.Confirmed,
+                modifier = Modifier.pointerInput(Unit) {
+                    detectTapGestures(onLongPress = { onAdminLongPress() })
+                },
             )
 
             when (val state = ui.state) {
@@ -139,8 +149,13 @@ private fun FaceOvalOverlay(isMatch: Boolean, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun StatusPill(text: String, isHighlight: Boolean) {
+private fun StatusPill(
+    text: String,
+    isHighlight: Boolean,
+    modifier: Modifier = Modifier,
+) {
     Surface(
+        modifier = modifier,
         shape = RoundedCornerShape(50),
         color = if (isHighlight) Color(0xFF16A34A) else Color.Black.copy(alpha = 0.65f),
     ) {

@@ -113,6 +113,9 @@ class MainActivity : ComponentActivity() {
                             enrollmentAngle = null
                             enrollmentGate.reset()
                         },
+                        cameraPreview = {
+                            AndroidView(factory = ::createCameraPreviewView)
+                        },
                     )
                 } else {
                     KioskScreenContent(
@@ -121,20 +124,19 @@ class MainActivity : ComponentActivity() {
                         onClockOut = { onPunchButton(PunchType.OUT) },
                         onAdminLongPress = { showAdmin = true },
                         content = {
-                            AndroidView(
-                                factory = { ctx ->
-                                    PreviewView(ctx).also { pv ->
-                                        previewViewRef = pv
-                                        requestCameraIfNeeded()
-                                    }
-                                },
-                            )
+                            AndroidView(factory = ::createCameraPreviewView)
                         },
                     )
                 }
             }
         }
     }
+
+    private fun createCameraPreviewView(ctx: android.content.Context): PreviewView =
+        PreviewView(ctx).also { pv ->
+            previewViewRef = pv
+            requestCameraIfNeeded()
+        }
 
     private fun ensureDefaultPinAndLoadEmployees() {
         lifecycleScope.launch {

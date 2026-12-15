@@ -1,6 +1,7 @@
 package app.glancein.ui.admin
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,8 +9,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
@@ -27,11 +30,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.glancein.kiosk.domain.admin.EnrollmentAngle
 import com.glancein.kiosk.domain.model.Employee
 
+private const val ENROLLMENT_PREVIEW_HEIGHT_DP = 220
+private const val ENROLLMENT_PREVIEW_CORNER_DP = 16
+private const val ENROLLMENT_PREVIEW_SPACING_DP = 12
+
+@Suppress("ComposableLambdaParameterNaming")
 @Composable
 fun AdminScreen(
     employees: List<Employee>,
@@ -44,10 +53,12 @@ fun AdminScreen(
     onDeleteEmployee: (String) -> Unit,
     onBackToKiosk: () -> Unit,
     modifier: Modifier = Modifier,
+    cameraPreview: @Composable () -> Unit = {},
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
+            .statusBarsPadding()
             .padding(20.dp),
     ) {
         Row(
@@ -68,6 +79,17 @@ fun AdminScreen(
         if (!isPinVerified) {
             PinGateSection(pinError = pinError, onVerifyPin = onVerifyPin)
         } else {
+            if (enrollmentAngle != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(ENROLLMENT_PREVIEW_HEIGHT_DP.dp)
+                        .clip(RoundedCornerShape(ENROLLMENT_PREVIEW_CORNER_DP.dp)),
+                ) {
+                    cameraPreview()
+                }
+                Spacer(modifier = Modifier.height(ENROLLMENT_PREVIEW_SPACING_DP.dp))
+            }
             AddEmployeeSection(
                 enrollmentAngle = enrollmentAngle,
                 enrollmentStatus = enrollmentStatus,
