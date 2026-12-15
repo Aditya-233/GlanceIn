@@ -65,28 +65,10 @@ fun KioskScreenContent(
         )
 
         // Hidden Admin entry: long-press top-right corner
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .statusBarsPadding()
-                .size(72.dp)
-                .testTag("admin_hotspot")
-                .pointerInput(Unit) {
-                    detectTapGestures(onLongPress = { onAdminLongPress() })
-                },
-        ) {
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = Color.Black.copy(alpha = 0.45f),
-                modifier = Modifier.align(Alignment.Center),
-            ) {
-                Text(
-                    text = "•••",
-                    color = Color.White,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-            }
-        }
+        AdminHotspot(
+            onAdminLongPress = onAdminLongPress,
+            modifier = Modifier.align(Alignment.TopEnd),
+        )
 
         Column(
             modifier = Modifier
@@ -145,6 +127,34 @@ private fun FaceOvalOverlay(isMatch: Boolean, modifier: Modifier = Modifier) {
             size = Size(ovalWidth, ovalHeight),
             style = Stroke(width = 6f),
         )
+    }
+}
+
+@Composable
+private fun AdminHotspot(
+    onAdminLongPress: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .statusBarsPadding()
+            .size(72.dp)
+            .testTag("admin_hotspot")
+            .pointerInput(Unit) {
+                detectTapGestures(onLongPress = { onAdminLongPress() })
+            },
+    ) {
+        Surface(
+            shape = RoundedCornerShape(50),
+            color = Color.Black.copy(alpha = 0.45f),
+            modifier = Modifier.align(Alignment.Center),
+        ) {
+            Text(
+                text = "•••",
+                color = Color.White,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
     }
 }
 
