@@ -183,7 +183,7 @@ class EnrollmentQualityGate(
     private companion object {
         const val REQUIRED_HITS = 3
         const val MIN_FACE_WIDTH_PX = 160
-        const val MAX_CENTER_OFFSET = 0.25f
+        const val MAX_CENTER_OFFSET = 0.40f
         const val MIN_BLUR_SCORE = 0.35f
         const val MIN_LUMA = 0.15f
         const val MAX_LUMA = 0.90f
