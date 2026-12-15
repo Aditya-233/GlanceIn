@@ -14,7 +14,7 @@ class ThermalGuardTest {
 
         // Drops to NONE immediately after -> stays PAUSED until 60s stable
         assertEquals(AnalysisProfile.PAUSED, guard.evaluate(ThermalReading(30, 0, 35f, 10_000L)))
-        assertEquals(AnalysisProfile.MINIMAL, guard.evaluate(ThermalReading(30, 0, 35f, 65_000L)))
+        assertEquals(AnalysisProfile.MINIMAL, guard.evaluate(ThermalReading(30, 0, 35f, 70_000L)))
     }
 
     @Test

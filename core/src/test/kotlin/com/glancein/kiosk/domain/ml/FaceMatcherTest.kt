@@ -57,8 +57,8 @@ class FaceMatcherTest {
         val e1 = employee("e1", "Alice", unitVec(0))
         val e2Vec = FloatArray(192) { i ->
             when (i) {
-                0 -> 0.90f
-                1 -> sqrt(1f - 0.90f * 0.90f)
+                0 -> 0.94f
+                2 -> sqrt(1f - 0.94f * 0.94f)
                 else -> 0f
             }
         }

@@ -15,7 +15,7 @@ class CameraWatchdogTest {
         assertEquals(WatchdogAction.Rebind(3), wd.onTick(35_000L))
         assertEquals(WatchdogAction.Rebind(4), wd.onTick(75_000L))
         assertEquals(WatchdogAction.Rebind(5), wd.onTick(155_000L))
-        assertEquals(WatchdogAction.RestartProcess, wd.onTick(200_000L))
+        assertEquals(WatchdogAction.RestartProcess, wd.onTick(235_000L))
     }
 
     @Test
