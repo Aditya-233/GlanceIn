@@ -30,7 +30,7 @@ class AppContainer(application: Application) {
     val audioFeedback = AudioFeedback(application)
 
     val uploader = AppsScriptPunchUploader(
-        webhookUrlProvider = { runBlocking { prefs.getWebhookUrl() } },
+        webhookUrlProvider = { runBlocking { prefs.getWebhookUrl() }.ifBlank { DEFAULT_WEBHOOK_URL } },
         secretProvider = { runBlocking { prefs.getWebhookSecret() } },
     )
     val syncRunner = OutboxSyncRunner(database.outboxDao(), uploader)
@@ -56,6 +56,11 @@ class AppContainer(application: Application) {
             isActive = entity.isActive,
         )
     }.getOrNull()
+    private companion object {
+        const val DEFAULT_WEBHOOK_URL =
+            "https://script.google.com/macros/s/" +
+                "AKfycbygTr32tsGQwKNJS5g-SEkiFarEkkn00ym75xolCGdROm8AnBFM98v3YXjcRMAOtkIOOw/exec"
+    }
 }
 
 class GlanceInApp : Application() {
