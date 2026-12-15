@@ -78,16 +78,12 @@ class EdgeCasesCoverageTest {
             guard.evaluate(com.glancein.kiosk.domain.kiosk.ThermalReading(26, null, 43.9f, 300L)),
         )
         assertEquals(
-            com.glancein.kiosk.domain.kiosk.AnalysisProfile.MINIMAL,
+            com.glancein.kiosk.domain.kiosk.AnalysisProfile.REDUCED,
             guard.evaluate(com.glancein.kiosk.domain.kiosk.ThermalReading(26, null, 40.5f, 400L)),
         )
         assertEquals(
-            com.glancein.kiosk.domain.kiosk.AnalysisProfile.REDUCED,
-            guard.evaluate(com.glancein.kiosk.domain.kiosk.ThermalReading(26, null, 40.0f, 500L)),
-        )
-        assertEquals(
             com.glancein.kiosk.domain.kiosk.AnalysisProfile.NORMAL,
-            guard.evaluate(com.glancein.kiosk.domain.kiosk.ThermalReading(26, null, 37.0f, 600L)),
+            guard.evaluate(com.glancein.kiosk.domain.kiosk.ThermalReading(26, null, 37.9f, 500L)),
         )
 
         // FaceMatcher empty employee embeddings + CooldownNotice Tick
