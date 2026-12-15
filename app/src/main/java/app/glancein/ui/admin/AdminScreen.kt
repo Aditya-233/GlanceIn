@@ -102,40 +102,55 @@ fun AdminScreen(
                 onStartEnrollment = onStartEnrollment,
             )
             Spacer(modifier = Modifier.height(20.dp))
-            Text(
-                text = "Enrolled Employees (${employees.size})",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
+            EmployeeListSection(
+                employees = employees,
+                onDeleteEmployee = onDeleteEmployee,
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(employees, key = { it.id }) { emp ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        }
+    }
+}
+
+@Composable
+private fun EmployeeListSection(
+    employees: List<Employee>,
+    onDeleteEmployee: (String) -> Unit,
+) {
+    Text(
+        text = "Enrolled Employees (${employees.size})",
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onBackground,
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(employees, key = { it.id }) { emp ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                ),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
+                shape = RoundedCornerShape(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = emp.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    OutlinedButton(
+                        onClick = { onDeleteEmployee(emp.id) },
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = Color(0xFFF87171),
                         ),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
-                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, Color(0xFFF87171).copy(alpha = 0.35f)),
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(emp.name, style = MaterialTheme.typography.bodyLarge)
-                            OutlinedButton(
-                                onClick = { onDeleteEmployee(emp.id) },
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = Color(0xFFF87171),
-                                ),
-                                border = BorderStroke(1.dp, Color(0xFFF87171).copy(alpha = 0.35f)),
-                            ) {
-                                Text("Delete")
-                            }
-                        }
+                        Text("Delete")
                     }
                 }
             }
