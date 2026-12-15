@@ -8,7 +8,6 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -31,9 +30,6 @@ import app.glancein.data.local.EmployeeEntity
 import app.glancein.data.local.OutboxPunchEntity
 import app.glancein.data.ml.MlKitFaceAnalyzer
 import app.glancein.data.sync.SyncWorker
-import app.glancein.kiosk.KioskLockController
-import app.glancein.kiosk.KioskLockPolicies
-import app.glancein.kiosk.KioskLockState
 import app.glancein.ui.admin.AdminScreen
 import app.glancein.ui.kiosk.KioskScreenContent
 import app.glancein.ui.kiosk.KioskUiModel
@@ -101,12 +97,7 @@ class MainActivity : ComponentActivity() {
     private val enrollmentGate = EnrollmentQualityGate()
     private val analysisExecutor = Executors.newSingleThreadExecutor()
 
-    private val kioskLockController = KioskLockController()
-    private var allowLeaveKiosk = false
-    private var cameraPermissionRequested = false
-
     private var kioskUi by mutableStateOf(KioskUiModel())
-    private var kioskLockState by mutableStateOf(KioskLockState.NOT_LOCKED)
     private var pendingSyncCount by mutableStateOf(0)
     private var showAdmin by mutableStateOf(false)
     private var pinVerified by mutableStateOf(false)
@@ -122,27 +113,21 @@ class MainActivity : ComponentActivity() {
     private val cameraPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        cameraPermissionRequested = false
         if (granted) bindCamera()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        // Note: hideSystemBars is applied in onResume/onWindowFocusChanged, not
-        // here: window.insetsController NPEs in onCreate on API 30 before the
-        // DecorView exists (verified on device; see KioskLockController).
         kioskUi = kioskUi.copy(modelMissing = !container.embedder.isModelAvailable)
         ensureDefaultPinAndLoadEmployees()
         startLoops()
 
         setContent {
             MaterialTheme(colorScheme = GlanceInDarkColors) {
-                // Back never leaves the kiosk: in Admin it returns to the kiosk
-                // screen (re-locking); at the kiosk root it is swallowed instead
-                // of finishing the activity back to the home screen.
-                BackHandler {
-                    if (showAdmin) goBackToKiosk()
+                // Back in Admin returns to the main screen; at the root the
+                // system default applies (exits the app like any normal app).
+                BackHandler(enabled = showAdmin) {
+                    goBackToKiosk()
                 }
                 if (showAdmin) {
                     AdminScreen(
@@ -155,17 +140,6 @@ class MainActivity : ComponentActivity() {
                         onStartEnrollment = ::startEnrollment,
                         onDeleteEmployee = ::deleteEmployee,
                         onBackToKiosk = ::goBackToKiosk,
-                        kioskLockState = kioskLockState,
-                        onPinKioskNow = { kioskLockState = kioskLockController.tryEnter(this, forcePrompt = true) },
-                        onExitKiosk = {
-                            // PIN-gated escape hatch (Admin is PIN-verified):
-                            // release lock task and finish for maintenance.
-                            // Relaunching the app re-enters the kiosk lock.
-                            allowLeaveKiosk = true
-                            kioskLockController.exit(this)
-                            kioskLockState = kioskLockController.state(this)
-                            finish()
-                        },
                         pendingSyncCount = pendingSyncCount,
                         onSyncNow = {
                             lifecycleScope.launch {
@@ -214,9 +188,6 @@ class MainActivity : ComponentActivity() {
         enrollingName = null
         enrollmentAngle = null
         enrollmentGate.reset()
-        if (!allowLeaveKiosk) {
-            kioskLockState = kioskLockController.tryEnter(this, forcePrompt = true)
-        }
     }
 
     private fun startLoops() {
@@ -269,7 +240,6 @@ class MainActivity : ComponentActivity() {
         if (granted) {
             bindCamera()
         } else {
-            cameraPermissionRequested = true
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         }
     }
@@ -508,7 +478,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        kioskLockController.hideSystemBars(this)
         // Drain the offline queue promptly on every foreground return (covers
         // relaunch after force-stop/kill, when no background work could run),
         // and keep a CONNECTED-constraint job armed as the backstop.
@@ -517,41 +486,6 @@ class MainActivity : ComponentActivity() {
             SyncWorker.enqueueImmediateSync(applicationContext)
             pendingSyncCount = container.database.outboxDao().getPendingCount()
         }
-        if (!allowLeaveKiosk) {
-            // Device Owner re-locks silently on every resume; the screen-pinning
-            // prompt is guarded inside the controller so it only shows once.
-            kioskLockState = kioskLockController.tryEnter(
-                this,
-                forcePrompt = KioskLockPolicies.isDeviceOwner(this),
-            )
-        }
-    }
-
-    override fun onWindowFocusChanged(hasFocus: Boolean) {
-        super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) kioskLockController.hideSystemBars(this)
-    }
-
-    /**
-     * Soft deterrent for the not-yet-pinned path: Home / Recents pressed while
-     * GlanceIn is not in lock task mode immediately brings GlanceIn back to the
-     * front. Once pinned / Device-Owned the system blocks leaving, so this is
-     * a no-op; the PIN-gated Exit Kiosk in Admin remains the way out.
-     */
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (allowLeaveKiosk || cameraPermissionRequested) return
-        if (kioskLockController.isLocked(this)) return
-        runCatching {
-            startActivity(
-                Intent(this, MainActivity::class.java).addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
-                ),
-            )
-        }.fold(
-            onSuccess = {},
-            onFailure = { /* Relaunch failed; the system move already took effect */ },
-        )
     }
 
     override fun onDestroy() {

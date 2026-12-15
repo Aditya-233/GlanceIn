@@ -39,7 +39,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
-import app.glancein.kiosk.KioskLockState
 import com.glancein.kiosk.domain.admin.EnrollmentAngle
 import com.glancein.kiosk.domain.model.Employee
 
@@ -62,9 +61,6 @@ fun AdminScreen(
     onDeleteEmployee: (String) -> Unit,
     onBackToKiosk: () -> Unit,
     modifier: Modifier = Modifier,
-    kioskLockState: KioskLockState = KioskLockState.NOT_LOCKED,
-    onPinKioskNow: () -> Unit = {},
-    onExitKiosk: () -> Unit = {},
     pendingSyncCount: Int = 0,
     onSyncNow: () -> Unit = {},
     cameraPreview: @Composable () -> Unit = {},
@@ -81,11 +77,8 @@ fun AdminScreen(
         if (!isPinVerified) {
             PinGateSection(pinError = pinError, onVerifyPin = onVerifyPin)
         } else {
-            KioskLockSection(
-                state = kioskLockState,
+            SyncSection(
                 pendingSyncCount = pendingSyncCount,
-                onPinKioskNow = onPinKioskNow,
-                onExitKiosk = onExitKiosk,
                 onSyncNow = onSyncNow,
             )
             Spacer(modifier = Modifier.height(20.dp))
@@ -177,25 +170,16 @@ private fun AdminHeader(onBackToKiosk: () -> Unit) {
     Spacer(modifier = Modifier.height(16.dp))
 }
 
-@Suppress("ComposableLambdaParameterNaming")
 @Composable
-private fun KioskLockSection(
-    state: KioskLockState,
+private fun SyncSection(
     pendingSyncCount: Int,
-    onPinKioskNow: () -> Unit,
-    onExitKiosk: () -> Unit,
     onSyncNow: () -> Unit,
 ) {
     // Texts set colors explicitly: Compose's default LocalContentColor is black.
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = "Kiosk Lock",
+            text = "Sync",
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-            text = state.label,
-            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
@@ -203,27 +187,9 @@ private fun KioskLockSection(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onPinKioskNow) {
-                Text("Lock Now")
-            }
-            OutlinedButton(
-                onClick = onExitKiosk,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFF87171)),
-                border = BorderStroke(1.dp, Color(0xFFF87171).copy(alpha = 0.35f)),
-            ) {
-                Text("Exit Kiosk")
-            }
-        }
         OutlinedButton(onClick = onSyncNow) {
             Text("Sync now")
         }
-        Text(
-            text = "Exit Kiosk leaves the app for maintenance (PIN already verified). " +
-                "Relaunching GlanceIn re-locks it.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 

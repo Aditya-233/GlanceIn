@@ -20,9 +20,6 @@
 -keep @androidx.room.Entity class *
 -dontwarn androidx.room.paging.**
 
-# Device Owner Receiver
--keep class app.glancein.kiosk.KioskAdminReceiver { *; }
-
 # LiteRT / TFLite JNI
 -keep class com.google.ai.edge.litert.** { *; }
 -dontwarn com.google.ai.edge.litert.**
