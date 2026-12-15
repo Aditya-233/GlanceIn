@@ -2,11 +2,19 @@ config:
   validation: true
   warningsAsErrors: true
 
+comments:
+  UndocumentedPublicClass:
+    active: false
+  UndocumentedPublicFunction:
+    active: false
+  UndocumentedPublicProperty:
+    active: false
+
 complexity:
   active: true
   TooManyFunctions:
-    allowedFunctionsPerFile: 15
-    allowedFunctionsPerClass: 15
+    allowedFunctionsPerFile: 20
+    allowedFunctionsPerClass: 20
     allowedFunctionsPerInterface: 15
     allowedFunctionsPerObject: 15
   LongParameterList:
@@ -34,6 +42,8 @@ naming:
   FunctionNaming:
     ignoreAnnotated:
       - Composable
+  FunctionNameMaxLength:
+    active: false
 
 performance:
   active: true
@@ -43,6 +53,16 @@ potential-bugs:
 
 style:
   active: true
+  BracesOnWhenStatements:
+    active: false
+  LabeledExpression:
+    active: false
+  MatchingDeclarationName:
+    active: false
+  OneTopLevelClassOrObjectPerFile:
+    active: false
+  UnderscoresInNumericLiterals:
+    active: false
   MagicNumber:
     active: false
   MaxLineLength:

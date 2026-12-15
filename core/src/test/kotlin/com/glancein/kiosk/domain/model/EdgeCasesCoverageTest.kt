@@ -41,5 +41,35 @@ class EdgeCasesCoverageTest {
         val hasher = PinHasher(MonotonicClock { 1_000L })
         assertTrue(hasher.verify("1234", "malformed") is PinVerifyResult.Invalid)
         assertEquals(0, FloatArrayCodec.toFloatArray(byteArrayOf()).size)
+
+        val guard = com.glancein.kiosk.domain.kiosk.ThermalGuard()
+        assertEquals(
+            com.glancein.kiosk.domain.kiosk.AnalysisProfile.PAUSED,
+            guard.evaluate(com.glancein.kiosk.domain.kiosk.ThermalReading(26, null, 46.5f, 0L)),
+        )
+        assertEquals(
+            com.glancein.kiosk.domain.kiosk.AnalysisProfile.MINIMAL,
+            guard.evaluate(com.glancein.kiosk.domain.kiosk.ThermalReading(26, null, 43.5f, 100L)),
+        )
+        assertEquals(
+            com.glancein.kiosk.domain.kiosk.AnalysisProfile.REDUCED,
+            guard.evaluate(com.glancein.kiosk.domain.kiosk.ThermalReading(26, null, 40.5f, 200L)),
+        )
+
+        val sm = com.glancein.kiosk.domain.kiosk.KioskStateMachine()
+        val locked = com.glancein.kiosk.domain.kiosk.KioskState.Locked("e1", "Rahul", 0.9f, 100L, 10_100L)
+        assertTrue(
+            sm.reduce(
+                locked,
+                com.glancein.kiosk.domain.kiosk.KioskEvent.FrameObserved(1, MatchResult.Pending(1, 2), 200L, 200L),
+            ).state is com.glancein.kiosk.domain.kiosk.KioskState.Locked,
+        )
+        assertEquals(
+            com.glancein.kiosk.domain.kiosk.KioskState.Idle,
+            sm.reduce(
+                locked,
+                com.glancein.kiosk.domain.kiosk.KioskEvent.FrameObserved(1, MatchResult.NoMatch, 300L, 300L),
+            ).state,
+        )
     }
 }

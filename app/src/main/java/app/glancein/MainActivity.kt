@@ -58,8 +58,10 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    private lateinit var container: AppContainer
-    private lateinit var stateMachine: KioskStateMachine
+    private val container: AppContainer by lazy { (application as GlanceInApp).container }
+    private val stateMachine: KioskStateMachine by lazy {
+        KioskStateMachine(config = KioskConfig(), cooldownStore = container.prefs)
+    }
     private val livenessChecker = BlinkPoseLivenessChecker()
     private val thermalGuard = ThermalGuard()
     private val cameraWatchdog = CameraWatchdog()
@@ -87,11 +89,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        container = (application as GlanceInApp).container
-        stateMachine = KioskStateMachine(
-            config = KioskConfig(),
-            cooldownStore = container.prefs,
-        )
         kioskUi = kioskUi.copy(modelMissing = !container.embedder.isModelAvailable)
         ensureDefaultPinAndLoadEmployees()
         tryStartLockTask()

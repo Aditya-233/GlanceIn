@@ -59,12 +59,11 @@ class AppContainer(application: Application) {
 }
 
 class GlanceInApp : Application() {
-    lateinit var container: AppContainer
-        private set
+    val container: AppContainer by lazy { AppContainer(this) }
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer(this)
+        container.hashCode()
         SyncWorker.schedulePeriodic(this)
     }
 }

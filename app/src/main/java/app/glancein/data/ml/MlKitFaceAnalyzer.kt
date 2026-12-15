@@ -55,7 +55,7 @@ class MlKitFaceAnalyzer(
                 val primary = faces.maxByOrNull { it.boundingBox.width() } ?: faces.first()
                 val landmarks = extractLandmarks(primary)
                 val centerX = primary.boundingBox.exactCenterX()
-                val offsetRatio = abs(centerX - (inputImage.width / 2f)) / (inputImage.width / 2f).coerceAtLeast(1f)
+                val offsetRatio = abs(centerX - inputImage.width / 2f) / (inputImage.width / 2f).coerceAtLeast(1f)
 
                 var inferenceMs = 0L
                 val embedding = if (landmarks != null && shouldRunEmbedder()) {
@@ -96,18 +96,24 @@ class MlKitFaceAnalyzer(
     }
 
     private fun extractLandmarks(face: Face): FaceLandmarks? {
-        val leftEye = face.getLandmark(FaceLandmark.LEFT_EYE)?.position ?: return null
-        val rightEye = face.getLandmark(FaceLandmark.RIGHT_EYE)?.position ?: return null
-        val nose = face.getLandmark(FaceLandmark.NOSE_BASE)?.position ?: return null
-        val mouthLeft = face.getLandmark(FaceLandmark.MOUTH_LEFT)?.position ?: return null
-        val mouthRight = face.getLandmark(FaceLandmark.MOUTH_RIGHT)?.position ?: return null
-        return FaceLandmarks(
-            leftEye = PointF2D(leftEye.x, leftEye.y),
-            rightEye = PointF2D(rightEye.x, rightEye.y),
-            noseTip = PointF2D(nose.x, nose.y),
-            mouthLeft = PointF2D(mouthLeft.x, mouthLeft.y),
-            mouthRight = PointF2D(mouthRight.x, mouthRight.y),
-        )
+        val pts = listOf(
+            FaceLandmark.LEFT_EYE,
+            FaceLandmark.RIGHT_EYE,
+            FaceLandmark.NOSE_BASE,
+            FaceLandmark.MOUTH_LEFT,
+            FaceLandmark.MOUTH_RIGHT,
+        ).mapNotNull { face.getLandmark(it)?.position }
+        return if (pts.size == 5) {
+            FaceLandmarks(
+                leftEye = PointF2D(pts[0].x, pts[0].y),
+                rightEye = PointF2D(pts[1].x, pts[1].y),
+                noseTip = PointF2D(pts[2].x, pts[2].y),
+                mouthLeft = PointF2D(pts[3].x, pts[3].y),
+                mouthRight = PointF2D(pts[4].x, pts[4].y),
+            )
+        } else {
+            null
+        }
     }
 
     private fun bitmapToRgbBytes(bitmap: Bitmap): ByteArray {

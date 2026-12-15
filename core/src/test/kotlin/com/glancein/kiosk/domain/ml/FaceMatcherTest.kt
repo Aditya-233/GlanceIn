@@ -2,10 +2,10 @@ package com.glancein.kiosk.domain.ml
 
 import com.glancein.kiosk.domain.model.Employee
 import com.glancein.kiosk.domain.model.MatchResult
+import kotlin.math.sqrt
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import kotlin.math.sqrt
 
 class FaceMatcherTest {
     private fun unitVec(index: Int, dim: Int = 192): FloatArray =

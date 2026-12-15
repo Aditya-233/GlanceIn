@@ -46,7 +46,10 @@ class EnrollmentQualityGateTest {
             gate.processFrame(1, obs(centerOffset = 0.5f)),
         )
         assertEquals(EnrollmentStepResult.Rejected(QualityRejection.BLURRY), gate.processFrame(1, obs(blur = 0.1f)))
-        assertEquals(EnrollmentStepResult.Rejected(QualityRejection.TOO_DARK), gate.processFrame(1, obs(luma = 0.05f)))
+        assertEquals(
+            EnrollmentStepResult.Rejected(QualityRejection.TOO_DARK),
+            gate.processFrame(1, obs(luma = 0.05f)),
+        )
         assertEquals(EnrollmentStepResult.Rejected(QualityRejection.TOO_BRIGHT), gate.processFrame(1, obs(luma = 0.98f)))
         assertEquals(EnrollmentStepResult.Rejected(QualityRejection.EYES_CLOSED), gate.processFrame(1, obs(eye = 0.1f)))
         assertEquals(EnrollmentStepResult.Rejected(QualityRejection.TILTED), gate.processFrame(1, obs(roll = 20f)))
