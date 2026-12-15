@@ -52,7 +52,10 @@ object KioskLockPolicies {
                 dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE)
             }
             dpm.setKeyguardDisabled(admin, true)
-        }
+        }.fold(
+            onSuccess = {},
+            onFailure = { /* Best effort: isLockTaskPermitted below reports the outcome */ },
+        )
         return dpm.isLockTaskPermitted(context.packageName)
     }
 }
@@ -87,24 +90,34 @@ class KioskLockController {
         if (isLocked(activity)) return state(activity)
         if (KioskLockPolicies.isDeviceOwner(activity)) {
             KioskLockPolicies.applyDeviceOwnerPolicies(activity)
-            runCatching { activity.startLockTask() }
+            runCatching { activity.startLockTask() }.fold(
+                onSuccess = {},
+                onFailure = { /* Lock task unavailable; state() reports NOT_LOCKED */ },
+            )
             return state(activity)
         }
         if (promptAttempted && !forcePrompt) return KioskLockState.NOT_LOCKED
         promptAttempted = true
-        runCatching { activity.startLockTask() }
+        runCatching { activity.startLockTask() }.fold(
+            onSuccess = {},
+            onFailure = { /* Pinning unavailable; state() reports NOT_LOCKED */ },
+        )
         return state(activity)
     }
 
     /** Releases lock task mode. Callers gate this behind the admin PIN. */
     fun exit(activity: Activity) {
-        runCatching { activity.stopLockTask() }
+        runCatching { activity.stopLockTask() }.fold(
+            onSuccess = {},
+            onFailure = { /* Not locked; nothing to release */ },
+        )
     }
 
     /**
      * Immersive sticky bars: hides navigation/status bars even before lock task
      * engages, so there is no visible Home button to press in the soft path.
      */
+    @Suppress("DEPRECATION")
     fun hideSystemBars(activity: Activity) {
         val window = activity.window
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -120,7 +133,6 @@ class KioskLockController {
                 View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN,
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION,
             ).fold(0) { acc, flag -> acc or flag }
-            @Suppress("DEPRECATION")
             window.decorView.systemUiVisibility = flags
         }
     }

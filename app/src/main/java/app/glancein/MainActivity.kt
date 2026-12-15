@@ -503,7 +503,10 @@ class MainActivity : ComponentActivity() {
                     Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
                 ),
             )
-        }
+        }.fold(
+            onSuccess = {},
+            onFailure = { /* Relaunch failed; the system move already took effect */ },
+        )
     }
 
     override fun onDestroy() {
