@@ -54,25 +54,7 @@ class FaceMatcher(
             return MatchResult.NoMatch
         }
 
-        var bestEmp: Employee? = null
-        var bestScore = Float.NEGATIVE_INFINITY
-        var secondScore = Float.NEGATIVE_INFINITY
-
-        for (emp in employees) {
-            if (!emp.isActive || emp.embeddings.isEmpty()) continue
-            var empBest = Float.NEGATIVE_INFINITY
-            for (emb in emp.embeddings) {
-                val score = cosineSimilarity(normalizedLive, emb)
-                if (score > empBest) empBest = score
-            }
-            if (empBest > bestScore) {
-                secondScore = bestScore
-                bestScore = empBest
-                bestEmp = emp
-            } else if (empBest > secondScore) {
-                secondScore = empBest
-            }
-        }
+        val (bestEmp, bestScore, secondScore) = findTopTwoMatches(normalizedLive, employees)
 
         if (bestEmp == null || bestScore < threshold) {
             recordVote(null)
@@ -80,7 +62,7 @@ class FaceMatcher(
         }
 
         val hasRunnerUp = secondScore > Float.NEGATIVE_INFINITY
-        if (hasRunnerUp && (bestScore - secondScore) < margin) {
+        if (hasRunnerUp && bestScore - secondScore < margin) {
             recordVote(null)
             return MatchResult.Ambiguous(bestScore = bestScore, secondScore = secondScore)
         }
@@ -97,6 +79,28 @@ class FaceMatcher(
         } else {
             MatchResult.Pending(trackingId = trackingId, hits = hits)
         }
+    }
+
+    private fun findTopTwoMatches(
+        normalizedLive: FloatArray,
+        employees: List<Employee>,
+    ): Triple<Employee?, Float, Float> {
+        var bestEmp: Employee? = null
+        var bestScore = Float.NEGATIVE_INFINITY
+        var secondScore = Float.NEGATIVE_INFINITY
+
+        for (emp in employees) {
+            if (!emp.isActive || emp.embeddings.isEmpty()) continue
+            val empBest = emp.embeddings.maxOf { cosineSimilarity(normalizedLive, it) }
+            if (empBest > bestScore) {
+                secondScore = bestScore
+                bestScore = empBest
+                bestEmp = emp
+            } else if (empBest > secondScore) {
+                secondScore = empBest
+            }
+        }
+        return Triple(bestEmp, bestScore, secondScore)
     }
 
     fun resetVotes() {

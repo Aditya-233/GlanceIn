@@ -49,7 +49,7 @@ class CameraWatchdog(
         }
         return if (rebindAttempts < maxRebindAttempts) {
             rebindAttempts += 1
-            val backoff = baseStallMs shl (rebindAttempts - 1)
+            val backoff = baseStallMs shl rebindAttempts - 1
             nextActionAllowedMs = nowMs + backoff
             WatchdogAction.Rebind(rebindAttempts)
         } else if (isLocked) {
@@ -62,7 +62,7 @@ class CameraWatchdog(
     fun onCameraDisconnected(nowMs: Long): WatchdogAction {
         rebindAttempts += 1
         return if (rebindAttempts <= maxRebindAttempts) {
-            val backoff = baseStallMs shl (rebindAttempts - 1)
+            val backoff = baseStallMs shl rebindAttempts - 1
             nextActionAllowedMs = nowMs + backoff
             WatchdogAction.Rebind(rebindAttempts)
         } else {
@@ -73,7 +73,7 @@ class CameraWatchdog(
     fun onPermissionLost(): WatchdogAction = WatchdogAction.DegradedAlert
 
     private fun currentThresholdMs(): Long =
-        if (rebindAttempts == 0) baseStallMs else baseStallMs shl (rebindAttempts - 1)
+        if (rebindAttempts == 0) baseStallMs else baseStallMs shl rebindAttempts - 1
 
     private fun triggerRestart(nowMs: Long): WatchdogAction {
         while (restartTimestamps.isNotEmpty() && nowMs - restartTimestamps.first() > ONE_HOUR_MS) {

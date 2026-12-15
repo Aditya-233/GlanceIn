@@ -125,10 +125,12 @@ class KioskStateMachine(
         is KioskState.CooldownNotice -> handleCooldownNotice(state, event)
     }
 
-    private fun handleIdle(event: KioskEvent): Transition = when (event) {
-        is KioskEvent.FrameObserved -> handleFrameWhenUnlocked(event)
-        else -> Transition(KioskState.Idle)
-    }
+    private fun handleIdle(event: KioskEvent): Transition =
+        if (event is KioskEvent.FrameObserved) {
+            handleFrameWhenUnlocked(event)
+        } else {
+            Transition(KioskState.Idle)
+        }
 
     private fun handleVerifying(event: KioskEvent): Transition = when (event) {
         is KioskEvent.FrameObserved -> handleFrameWhenUnlocked(event)
@@ -246,16 +248,12 @@ class KioskStateMachine(
     private fun handleConfirmed(
         state: KioskState.Confirmed,
         event: KioskEvent,
-    ): Transition = when (event) {
-        is KioskEvent.Tick -> {
-            if (event.nowMs - state.atMs >= config.confirmedDisplayMs) {
-                Transition(KioskState.Idle)
-            } else {
-                Transition(state)
-            }
+    ): Transition =
+        if (event is KioskEvent.Tick && event.nowMs - state.atMs >= config.confirmedDisplayMs) {
+            Transition(KioskState.Idle)
+        } else {
+            Transition(state)
         }
-        else -> Transition(state)
-    }
 
     private fun handleCooldownNotice(
         state: KioskState.CooldownNotice,

@@ -65,14 +65,28 @@ class EnrollmentQualityGate(
         observation: FrameObservation?,
         existingEmployees: List<Employee> = emptyList(),
     ): EnrollmentStepResult {
-        if (faceCount == 0 || observation == null) {
-            consecutiveHits = 0
-            return EnrollmentStepResult.Rejected(QualityRejection.NO_FACE)
+        val precheckError = when {
+            faceCount == 0 || observation == null -> {
+                consecutiveHits = 0
+                QualityRejection.NO_FACE
+            }
+            faceCount > 1 -> {
+                consecutiveHits = 0
+                QualityRejection.MULTIPLE_FACES
+            }
+            else -> null
         }
-        if (faceCount > 1) {
-            consecutiveHits = 0
-            return EnrollmentStepResult.Rejected(QualityRejection.MULTIPLE_FACES)
+        return if (precheckError != null || observation == null) {
+            EnrollmentStepResult.Rejected(precheckError ?: QualityRejection.NO_FACE)
+        } else {
+            processValidObservation(observation, existingEmployees)
         }
+    }
+
+    private fun processValidObservation(
+        observation: FrameObservation,
+        existingEmployees: List<Employee>,
+    ): EnrollmentStepResult {
         val start = angleStartMs ?: observation.nowMs.also { angleStartMs = it }
         if (observation.nowMs - start >= angleTimeoutMs) {
             reset()

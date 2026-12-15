@@ -96,5 +96,23 @@ class EdgeCasesCoverageTest {
             sm.reduce(cooldown, com.glancein.kiosk.domain.kiosk.KioskEvent.Tick(100L, 100L)).state
                 is com.glancein.kiosk.domain.kiosk.KioskState.CooldownNotice,
         )
+        assertEquals(
+            com.glancein.kiosk.domain.kiosk.KioskState.Idle,
+            sm.reduce(
+                cooldown,
+                com.glancein.kiosk.domain.kiosk.KioskEvent.FrameObserved(1, null, 200L, 200L),
+            ).state,
+        )
+
+        val wd = com.glancein.kiosk.domain.kiosk.CameraWatchdog(baseStallMs = 100L, maxRebindAttempts = 0)
+        wd.onFrame(0L, expectedIntervalMs = 100L)
+        assertEquals(
+            com.glancein.kiosk.domain.kiosk.WatchdogAction.None,
+            wd.onTick(500L, isLocked = true),
+        )
+        assertEquals(
+            com.glancein.kiosk.domain.kiosk.WatchdogAction.RestartProcess,
+            wd.onTick(600L, isLocked = false),
+        )
     }
 }
