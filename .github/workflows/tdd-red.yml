@@ -1,0 +1,52 @@
+name: TDD Red Phase
+
+on:
+  push:
+    branches: ["red/**"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-red:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.6.0"
+          cache-provider: basic
+          cache-read-only: true
+      - name: Compile and run tests (expecting Red failures only)
+        run: |
+          gradle :core:test --continue || true
+          python3 - <<'PY'
+          import glob, sys, xml.etree.ElementTree as ET
+          files = glob.glob("core/build/test-results/test/*.xml")
+          if not files:
+              sys.exit("RED INVALID: no test results produced (compile error?)")
+          total = fails = errs = 0
+          bad = []
+          for p in files:
+              root = ET.parse(p).getroot()
+              total += int(root.get("tests", 0))
+              fails += int(root.get("failures", 0))
+              errs += int(root.get("errors", 0))
+              for tc in root.iter("testcase"):
+                  for err in list(tc.findall("error")):
+                      ty = err.get("type", "")
+                      if "NotImplementedError" not in ty and "AssertionFailedError" not in ty:
+                          bad.append((tc.get("name"), ty))
+          if total == 0 or fails + errs == 0:
+              sys.exit(f"RED INVALID: tests={total}, failing={fails + errs}")
+          if bad:
+              sys.exit(f"RED INVALID: unexpected error types: {bad[:5]}")
+          print(f"RED OK: {total} tests ran, {fails + errs} failing as expected")
+          PY

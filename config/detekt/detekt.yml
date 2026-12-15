@@ -1,0 +1,61 @@
+build:
+  maxIssues: 0
+
+config:
+  validation: true
+  warningsAsErrors: true
+
+complexity:
+  active: true
+  TooManyFunctions:
+    thresholdInFiles: 15
+    thresholdInClasses: 15
+    thresholdInInterfaces: 15
+    thresholdInObjects: 15
+  LongParameterList:
+    functionThreshold: 8
+    constructorThreshold: 10
+    ignoreDefaultParameters: true
+    ignoreAnnotated:
+      - Composable
+  LongMethod:
+    threshold: 70
+    ignoreAnnotated:
+      - Composable
+  CyclomaticComplexMethod:
+    threshold: 18
+
+coroutines:
+  active: true
+
+empty-blocks:
+  active: true
+
+exceptions:
+  active: true
+
+naming:
+  active: true
+  FunctionNaming:
+    ignoreAnnotated:
+      - Composable
+
+performance:
+  active: true
+
+potential-bugs:
+  active: true
+
+style:
+  active: true
+  MagicNumber:
+    active: false
+  MaxLineLength:
+    maxLineLength: 120
+  ReturnCount:
+    max: 4
+  ForbiddenMethodCall:
+    active: true
+    methods:
+      - value: "java.lang.System.currentTimeMillis"
+        reason: "Use injected MonotonicClock / WallClock instead of System.currentTimeMillis()"

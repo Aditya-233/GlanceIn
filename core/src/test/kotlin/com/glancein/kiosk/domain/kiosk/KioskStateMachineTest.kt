@@ -1,0 +1,126 @@
+package com.glancein.kiosk.domain.kiosk
+
+import com.glancein.kiosk.domain.model.IdGenerator
+import com.glancein.kiosk.domain.model.MatchResult
+import com.glancein.kiosk.domain.model.PunchType
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class KioskStateMachineTest {
+    private class InMemoryCooldownStore : CooldownStore {
+        private val map = mutableMapOf<String, Long>()
+
+        override fun getCooldownUntilWallMs(employeeId: String): Long? = map[employeeId]
+
+        override fun setCooldownUntilWallMs(employeeId: String, untilWallMs: Long) {
+            map[employeeId] = untilWallMs
+        }
+    }
+
+    private fun newMachine(
+        cooldownMs: Long = 90_000L,
+        store: CooldownStore = InMemoryCooldownStore(),
+    ): KioskStateMachine {
+        var seq = 0
+        return KioskStateMachine(
+            config = KioskConfig(cooldownMs = cooldownMs),
+            idGenerator = IdGenerator { "uuid-${++seq}" },
+            cooldownStore = store,
+        )
+    }
+
+    @Test
+    fun configCoercesCooldownBetween60And120Seconds() {
+        assertEquals(60_000L, KioskConfig(cooldownMs = 10_000L).effectiveCooldownMs)
+        assertEquals(120_000L, KioskConfig(cooldownMs = 300_000L).effectiveCooldownMs)
+        assertEquals(90_000L, KioskConfig(cooldownMs = 90_000L).effectiveCooldownMs)
+    }
+
+    @Test
+    fun matchLocksFor10SecondsAndAcceptsClockInBeforeDeadline() {
+        val sm = newMachine()
+        val match = MatchResult.Match("e1", "Rahul", 0.91f, marginOk = true)
+        val t1 = sm.reduce(KioskState.Idle, KioskEvent.FrameObserved(1, match, nowMs = 1_000L, wallMs = 10_000L))
+        assertTrue(t1.state is KioskState.Locked)
+        val locked = t1.state as KioskState.Locked
+        assertEquals(11_000L, locked.deadlineMs)
+
+        val t2 = sm.reduce(locked, KioskEvent.ButtonPressed(PunchType.IN, nowMs = 10_999L, wallMs = 19_999L))
+        assertTrue(t2.state is KioskState.Confirmed)
+        assertTrue(t2.effects.any { it is KioskEffect.EnqueuePunch })
+        assertTrue(t2.effects.any { it is KioskEffect.Speak })
+        assertTrue(t2.effects.any { it is KioskEffect.PersistCooldown })
+    }
+
+    @Test
+    fun buttonPressAtExact10sDeadlineIsRejectedAndReturnsToIdle() {
+        val sm = newMachine()
+        val match = MatchResult.Match("e1", "Rahul", 0.91f, marginOk = true)
+        val locked = sm.reduce(
+            KioskState.Idle,
+            KioskEvent.FrameObserved(1, match, nowMs = 1_000L, wallMs = 10_000L),
+        ).state as KioskState.Locked
+
+        val t2 = sm.reduce(locked, KioskEvent.ButtonPressed(PunchType.IN, nowMs = 11_000L, wallMs = 20_000L))
+        assertEquals(KioskState.Idle, t2.state)
+        assertTrue(t2.effects.isEmpty())
+    }
+
+    @Test
+    fun walkAwayLongerThanGraceCancelsLockWithoutCooldown() {
+        val sm = newMachine()
+        val match = MatchResult.Match("e1", "Rahul", 0.91f, marginOk = true)
+        val locked = sm.reduce(
+            KioskState.Idle,
+            KioskEvent.FrameObserved(1, match, nowMs = 1_000L, wallMs = 10_000L),
+        ).state
+
+        val tShort = sm.reduce(locked, KioskEvent.FaceLost(nowMs = 2_000L))
+        assertTrue(tShort.state is KioskState.Locked)
+
+        val tLong = sm.reduce(tShort.state, KioskEvent.FaceLost(nowMs = 2_600L))
+        assertEquals(KioskState.Idle, tLong.state)
+        assertTrue(tLong.effects.isEmpty())
+    }
+
+    @Test
+    fun differentEmployeeCancelsLockAndLowMarginNeverLocks() {
+        val sm = newMachine()
+        val lowMargin = MatchResult.Match("e1", "Rahul", 0.80f, marginOk = false)
+        assertEquals(
+            KioskState.Idle,
+            sm.reduce(KioskState.Idle, KioskEvent.FrameObserved(1, lowMargin, 100L, 100L)).state,
+        )
+
+        val locked = sm.reduce(
+            KioskState.Idle,
+            KioskEvent.FrameObserved(1, MatchResult.Match("e1", "Rahul", 0.91f), 1_000L, 1_000L),
+        ).state
+        val swapped = sm.reduce(
+            locked,
+            KioskEvent.FrameObserved(2, MatchResult.Match("e2", "Priya", 0.92f), 1_200L, 1_200L),
+        )
+        assertEquals(KioskState.Idle, swapped.state)
+    }
+
+    @Test
+    fun cooldownBlocksRePunchAndPersistsAcrossReboot() {
+        val store = InMemoryCooldownStore()
+        val sm1 = newMachine(cooldownMs = 90_000L, store = store)
+        val match = MatchResult.Match("e1", "Rahul", 0.91f)
+
+        val locked = sm1.reduce(KioskState.Idle, KioskEvent.FrameObserved(1, match, 1_000L, 10_000L)).state
+        val confirmed = sm1.reduce(locked, KioskEvent.ButtonPressed(PunchType.IN, 2_000L, 11_000L))
+        assertTrue(confirmed.state is KioskState.Confirmed)
+
+        // Simulate reboot: new KioskStateMachine reading same CooldownStore
+        val sm2 = newMachine(cooldownMs = 90_000L, store = store)
+        val blocked = sm2.reduce(KioskState.Idle, KioskEvent.FrameObserved(2, match, 500L, 50_000L))
+        assertTrue(blocked.state is KioskState.CooldownNotice)
+
+        // Exactly at expiry (11_000 + 90_000 = 101_000): allowed again
+        val allowed = sm2.reduce(KioskState.Idle, KioskEvent.FrameObserved(3, match, 1_000L, 101_000L))
+        assertTrue(allowed.state is KioskState.Locked)
+    }
+}
