@@ -123,4 +123,32 @@ class KioskStateMachineTest {
         val allowed = sm2.reduce(KioskState.Idle, KioskEvent.FrameObserved(3, match, 1_000L, 101_000L))
         assertTrue(allowed.state is KioskState.Locked)
     }
+
+    @Test
+    fun verifyingConfirmedAndCooldownTransitionsCovered() {
+        val sm = newMachine()
+        val pending = MatchResult.Pending(1, 1)
+        val tVerifying = sm.reduce(KioskState.Idle, KioskEvent.FrameObserved(1, pending, 100L, 100L))
+        assertTrue(tVerifying.state is KioskState.Verifying)
+        assertEquals(KioskState.Idle, sm.reduce(tVerifying.state, KioskEvent.FaceLost(200L)).state)
+        assertEquals(KioskState.Idle, sm.reduce(tVerifying.state, KioskEvent.Tick(300L, 300L)).state)
+
+        // Confirmed returns to Idle after 3s
+        val confirmed = KioskState.Confirmed("e1", "Rahul", PunchType.OUT, atMs = 1_000L)
+        assertTrue(sm.reduce(confirmed, KioskEvent.Tick(2_000L, 2_000L)).state is KioskState.Confirmed)
+        assertEquals(KioskState.Idle, sm.reduce(confirmed, KioskEvent.Tick(4_000L, 4_000L)).state)
+
+        // Tick in Locked expires at deadline
+        val locked = KioskState.Locked("e1", "Rahul", 0.9f, 1_000L, 11_000L)
+        assertTrue(sm.reduce(locked, KioskEvent.Tick(10_999L, 10_999L)).state is KioskState.Locked)
+        assertEquals(KioskState.Idle, sm.reduce(locked, KioskEvent.Tick(11_000L, 11_000L)).state)
+
+        // CooldownNotice -> FaceLost returns Idle; CooldownNotice -> NoMatch returns Idle
+        val cooldown = KioskState.CooldownNotice("e1", "Rahul", 30_000L)
+        assertEquals(KioskState.Idle, sm.reduce(cooldown, KioskEvent.FaceLost(500L)).state)
+        assertEquals(
+            KioskState.Idle,
+            sm.reduce(cooldown, KioskEvent.FrameObserved(1, MatchResult.NoMatch, 600L, 600L)).state,
+        )
+    }
 }

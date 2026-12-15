@@ -26,4 +26,19 @@ class CameraWatchdogTest {
         assertEquals(WatchdogAction.None, wd.onTick(20_000L, isScreenOn = false))
         assertTrue(wd.onPermissionLost() is WatchdogAction.DegradedAlert)
     }
+
+    @Test
+    fun disconnectAndRestartLimitAndStableReset() {
+        val wd = CameraWatchdog(baseStallMs = 5_000L, maxRebindAttempts = 2, maxRestartsPerHour = 1)
+        assertEquals(WatchdogAction.Rebind(1), wd.onCameraDisconnected(1_000L))
+        // Stable frames for > 30s reset attempts
+        wd.onFrame(50_000L)
+        assertEquals(WatchdogAction.Rebind(1), wd.onCameraDisconnected(51_000L))
+        assertEquals(WatchdogAction.Rebind(2), wd.onCameraDisconnected(52_000L))
+        assertEquals(WatchdogAction.RestartProcess, wd.onCameraDisconnected(53_000L))
+        // 2nd restart within 1h hits DegradedAlert
+        assertEquals(WatchdogAction.Rebind(1), wd.onCameraDisconnected(60_000L))
+        assertEquals(WatchdogAction.Rebind(2), wd.onCameraDisconnected(61_000L))
+        assertEquals(WatchdogAction.DegradedAlert, wd.onCameraDisconnected(62_000L))
+    }
 }

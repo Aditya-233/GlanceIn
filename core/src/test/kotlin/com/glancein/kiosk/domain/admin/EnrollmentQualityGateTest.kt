@@ -82,4 +82,30 @@ class EnrollmentQualityGateTest {
         }
         assertEquals(EnrollmentStepResult.Rejected(QualityRejection.DUPLICATE_EMPLOYEE), dupResult)
     }
+
+    @Test
+    fun rejectsWrongPoseTimeoutAndDifferentPerson() {
+        val gate = EnrollmentQualityGate(angleTimeoutMs = 5_000L)
+        assertEquals(
+            EnrollmentStepResult.Rejected(QualityRejection.WRONG_POSE),
+            gate.processFrame(1, obs(yaw = 25f, nowMs = 100L)),
+        )
+        assertEquals(
+            EnrollmentStepResult.Rejected(QualityRejection.TIMEOUT),
+            gate.processFrame(1, obs(yaw = 0f, nowMs = 6_000L)),
+        )
+
+        gate.reset()
+        val poses = listOf(0f to 0f, -18f to 0f, 18f to 0f, 0f to 15f, 0f to -15f)
+        var last: EnrollmentStepResult? = null
+        var t = 100L
+        poses.forEachIndexed { idx, (yaw, pitch) ->
+            repeat(3) {
+                t += 100L
+                val emb = if (idx == 4) vec(99) else vec(0)
+                last = gate.processFrame(1, obs(yaw = yaw, pitch = pitch, nowMs = t, emb = emb))
+            }
+        }
+        assertEquals(EnrollmentStepResult.Rejected(QualityRejection.NOT_SAME_PERSON), last)
+    }
 }

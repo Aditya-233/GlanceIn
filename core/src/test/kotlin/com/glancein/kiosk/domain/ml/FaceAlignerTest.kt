@@ -57,5 +57,8 @@ class FaceAlignerTest {
         val out = FaceAligner.align(rgb, width, height, arcFaceRef)
         assertEquals(112 * 112 * 3, out.size)
         assertTrue(out.all { it in -1.01f..1.01f })
+        // Empty / invalid buffer returns zeroed array safely
+        val emptyOut = FaceAligner.align(ByteArray(0), 0, 0, arcFaceRef)
+        assertEquals(112 * 112 * 3, emptyOut.size)
     }
 }
