@@ -214,7 +214,7 @@ private fun PinGateSection(pinError: String?, onVerifyPin: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedSecureTextField(
             state = pinState,
-            label = { Text("Enter Admin PIN (default: 0000)") },
+            label = { Text("Enter Admin PIN") },
             textObfuscationMode = TextObfuscationMode.Hidden,
             modifier = Modifier.fillMaxWidth(),
         )
