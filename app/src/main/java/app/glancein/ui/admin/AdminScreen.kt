@@ -453,8 +453,9 @@ private fun EnrollmentDirectionArrow(
 private fun arrowAlignmentFor(angle: EnrollmentAngle): Alignment =
     when (angle) {
         EnrollmentAngle.FRONT -> Alignment.Center
-        EnrollmentAngle.LEFT -> Alignment.CenterStart
-        EnrollmentAngle.RIGHT -> Alignment.CenterEnd
+        // Front camera preview is mirrored, so LEFT/RIGHT head turns map to opposite screen sides.
+        EnrollmentAngle.LEFT -> Alignment.CenterEnd
+        EnrollmentAngle.RIGHT -> Alignment.CenterStart
         EnrollmentAngle.UP -> Alignment.TopCenter
         EnrollmentAngle.DOWN -> Alignment.BottomCenter
     }
@@ -467,18 +468,18 @@ private fun buildArrowPath(angle: EnrollmentAngle, width: Float, height: Float):
     return Path().apply {
         when (angle) {
             EnrollmentAngle.LEFT -> {
-                moveTo(width - pad, cy)
-                lineTo(pad, cy)
-                moveTo(pad + head, cy - head)
-                lineTo(pad, cy)
-                lineTo(pad + head, cy + head)
-            }
-            EnrollmentAngle.RIGHT -> {
                 moveTo(pad, cy)
                 lineTo(width - pad, cy)
                 moveTo(width - pad - head, cy - head)
                 lineTo(width - pad, cy)
                 lineTo(width - pad - head, cy + head)
+            }
+            EnrollmentAngle.RIGHT -> {
+                moveTo(width - pad, cy)
+                lineTo(pad, cy)
+                moveTo(pad + head, cy - head)
+                lineTo(pad, cy)
+                lineTo(pad + head, cy + head)
             }
             EnrollmentAngle.UP -> {
                 moveTo(cx, height - pad)
