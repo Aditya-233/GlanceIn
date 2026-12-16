@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.speech.tts.TextToSpeech
+import android.util.Log
 import java.util.Locale
 
 class AudioFeedback(context: Context) {
@@ -44,12 +45,18 @@ class AudioFeedback(context: Context) {
 
     private fun selectPreferredMaleVoice(engine: TextToSpeech) {
         val availableVoices = runCatching { engine.voices }.getOrNull().orEmpty()
+        val enInVoices = availableVoices.filter { it.locale.language == "en" && it.locale.country == "IN" }
+        Log.i(TAG, "Available en-IN voices: ${enInVoices.map { it.name }}")
         val preferred = PREFERRED_MALE_VOICES.firstNotNullOfOrNull { name ->
             availableVoices.firstOrNull { it.name == name }
         }
         if (preferred != null) {
             engine.voice = preferred
         }
+        // Override system tts_default_pitch (e.g. if user slider is high) so male voice stays natural.
+        engine.setPitch(DEFAULT_PITCH)
+        engine.setSpeechRate(DEFAULT_SPEECH_RATE)
+        Log.i(TAG, "Selected TTS voice: ${preferred?.name ?: engine.voice?.name}")
     }
 
     fun speakConfirmation(text: String) {
@@ -70,6 +77,9 @@ class AudioFeedback(context: Context) {
     }
 
     private companion object {
+        const val TAG = "GlanceInAudio"
+        const val DEFAULT_PITCH = 1.0f
+        const val DEFAULT_SPEECH_RATE = 1.0f
         val PREFERRED_MALE_VOICES = listOf(
             "en-in-x-end-local",
             "en-in-x-ene-local",
