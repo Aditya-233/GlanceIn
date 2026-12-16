@@ -45,8 +45,6 @@ class AudioFeedback(context: Context) {
 
     private fun selectPreferredMaleVoice(engine: TextToSpeech) {
         val availableVoices = runCatching { engine.voices }.getOrNull().orEmpty()
-        val enInVoices = availableVoices.filter { it.locale.language == "en" && it.locale.country == "IN" }
-        Log.i(TAG, "Available en-IN voices: ${enInVoices.map { it.name }}")
         val preferred = PREFERRED_MALE_VOICES.firstNotNullOfOrNull { name ->
             availableVoices.firstOrNull { it.name == name }
         }
@@ -56,7 +54,11 @@ class AudioFeedback(context: Context) {
         // Override system tts_default_pitch (e.g. if user slider is high) so male voice stays natural.
         engine.setPitch(DEFAULT_PITCH)
         engine.setSpeechRate(DEFAULT_SPEECH_RATE)
-        Log.i(TAG, "Selected TTS voice: ${preferred?.name ?: engine.voice?.name}")
+        if (Log.isLoggable(TAG, Log.INFO)) {
+            val enInVoices = availableVoices.filter { it.locale.language == "en" && it.locale.country == "IN" }
+            Log.i(TAG, "Available en-IN voices: ${enInVoices.map { it.name }}")
+            Log.i(TAG, "Selected TTS voice: ${preferred?.name ?: engine.voice?.name}")
+        }
     }
 
     fun speakConfirmation(text: String) {
