@@ -32,9 +32,23 @@ class AudioFeedback(context: Context) {
             Locale.US,
             Locale.ENGLISH,
         )
-        return candidates.any { locale ->
+        val languageSet = candidates.any { locale ->
             engine.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE &&
                 engine.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE
+        }
+        if (languageSet) {
+            selectPreferredMaleVoice(engine)
+        }
+        return languageSet
+    }
+
+    private fun selectPreferredMaleVoice(engine: TextToSpeech) {
+        val availableVoices = runCatching { engine.voices }.getOrNull().orEmpty()
+        val preferred = PREFERRED_MALE_VOICES.firstNotNullOfOrNull { name ->
+            availableVoices.firstOrNull { it.name == name }
+        }
+        if (preferred != null) {
+            engine.voice = preferred
         }
     }
 
@@ -53,5 +67,14 @@ class AudioFeedback(context: Context) {
         tts?.stop()
         tts?.shutdown()
         toneGenerator?.release()
+    }
+
+    private companion object {
+        val PREFERRED_MALE_VOICES = listOf(
+            "en-in-x-end-local",
+            "en-in-x-ene-local",
+            "en-in-x-end-network",
+            "en-in-x-ene-network",
+        )
     }
 }
