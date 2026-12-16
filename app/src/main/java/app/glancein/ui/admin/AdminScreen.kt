@@ -283,8 +283,8 @@ private fun EnrollmentFullscreenSection(
     enrollmentAngle: EnrollmentAngle,
     enrollmentStatus: String?,
     onCancelEnrollment: () -> Unit,
-    cameraPreview: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    cameraPreview: @Composable () -> Unit = {},
 ) {
     Box(
         modifier = modifier
