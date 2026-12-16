@@ -17,11 +17,13 @@ import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
@@ -128,7 +130,11 @@ class MainActivity : ComponentActivity() {
                 // Back in Admin returns to the main screen; at the root the
                 // system default applies (exits the app like any normal app).
                 BackHandler(enabled = showAdmin) {
-                    goBackToKiosk()
+                    if (enrollingName != null) {
+                        cancelEnrollment()
+                    } else {
+                        goBackToKiosk()
+                    }
                 }
                 if (showAdmin) {
                     AdminScreen(
@@ -149,8 +155,12 @@ class MainActivity : ComponentActivity() {
                                 pendingSyncCount = container.database.outboxDao().getPendingCount()
                             }
                         },
+                        onCancelEnrollment = ::cancelEnrollment,
                         cameraPreview = {
-                            AndroidView(factory = ::createCameraPreviewView)
+                            AndroidView(
+                                factory = ::createCameraPreviewView,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         },
                     )
                 } else {
@@ -361,11 +371,11 @@ class MainActivity : ComponentActivity() {
             }
             is EnrollmentStepResult.Qualifying -> {
                 enrollmentAngle = result.angle
-                enrollmentStatus = "Hold ${result.angle.name} (${result.consecutiveHits}/3)"
+                enrollmentStatus = "Hold steady (${result.consecutiveHits}/3)"
             }
             is EnrollmentStepResult.AngleCaptured -> {
                 enrollmentAngle = result.nextAngle
-                enrollmentStatus = "Captured ${result.angle.name}"
+                enrollmentStatus = "Captured (${result.angle.ordinal + 1}/${EnrollmentAngle.entries.size})"
             }
             is EnrollmentStepResult.Completed -> {
                 enrollingName?.let { saveNewEmployee(it, result.embeddings) }
@@ -483,6 +493,13 @@ class MainActivity : ComponentActivity() {
         enrollingName = name
         enrollmentAngle = EnrollmentAngle.FRONT
         enrollmentStatus = "Look straight at camera"
+        enrollmentGate.reset()
+    }
+
+    private fun cancelEnrollment() {
+        enrollingName = null
+        enrollmentAngle = null
+        enrollmentStatus = null
         enrollmentGate.reset()
     }
 

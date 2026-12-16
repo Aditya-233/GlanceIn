@@ -1,6 +1,7 @@
 package app.glancein.ui.admin
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,10 +11,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -34,19 +38,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.glancein.kiosk.domain.admin.EnrollmentAngle
 import com.glancein.kiosk.domain.model.Employee
 
-private const val ENROLLMENT_PREVIEW_HEIGHT_DP = 220
-private const val ENROLLMENT_PREVIEW_CORNER_DP = 16
-private const val ENROLLMENT_PREVIEW_SPACING_DP = 12
 private const val OVERLAY_ALPHA = 0.72f
 private const val OVERLAY_CORNER_PERCENT = 50
+private const val ARROW_BADGE_SIZE_DP = 96
+private const val ARROW_CANVAS_SIZE_DP = 56
+private const val STEP_DOT_SIZE_DP = 10
 
 @Suppress("ComposableLambdaParameterNaming")
 @Composable
@@ -63,8 +73,20 @@ fun AdminScreen(
     modifier: Modifier = Modifier,
     pendingSyncCount: Int = 0,
     onSyncNow: () -> Unit = {},
+    onCancelEnrollment: () -> Unit = {},
     cameraPreview: @Composable () -> Unit = {},
 ) {
+    if (isPinVerified && enrollmentAngle != null) {
+        EnrollmentFullscreenSection(
+            enrollmentAngle = enrollmentAngle,
+            enrollmentStatus = enrollmentStatus,
+            onCancelEnrollment = onCancelEnrollment,
+            cameraPreview = cameraPreview,
+            modifier = modifier,
+        )
+        return
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -82,13 +104,6 @@ fun AdminScreen(
                 onSyncNow = onSyncNow,
             )
             Spacer(modifier = Modifier.height(20.dp))
-            if (enrollmentAngle != null) {
-                EnrollmentPreviewSection(
-                    enrollmentAngle = enrollmentAngle,
-                    enrollmentStatus = enrollmentStatus,
-                    cameraPreview = cameraPreview,
-                )
-            }
             AddEmployeeSection(
                 enrollmentAngle = enrollmentAngle,
                 enrollmentStatus = enrollmentStatus,
@@ -246,7 +261,7 @@ private fun AddEmployeeSection(
         ) {
             Text(
                 if (enrollmentAngle != null) {
-                    "Capturing ${enrollmentAngle.name}..."
+                    "Capturing..."
                 } else {
                     "Add Employee (5-Angle Scan)"
                 },
@@ -264,37 +279,222 @@ private fun AddEmployeeSection(
 
 @Suppress("ComposableLambdaParameterNaming")
 @Composable
-private fun EnrollmentPreviewSection(
+private fun EnrollmentFullscreenSection(
     enrollmentAngle: EnrollmentAngle,
     enrollmentStatus: String?,
+    onCancelEnrollment: () -> Unit,
     cameraPreview: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val totalSteps = EnrollmentAngle.entries.size
-    val stepText = "Step ${enrollmentAngle.ordinal + 1}/$totalSteps: ${enrollmentAngle.name}"
-    val label = if (enrollmentStatus.isNullOrBlank()) stepText else "$stepText • $enrollmentStatus"
     Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(ENROLLMENT_PREVIEW_HEIGHT_DP.dp)
-            .clip(RoundedCornerShape(ENROLLMENT_PREVIEW_CORNER_DP.dp)),
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color(0xFF050505))
+            .testTag("enrollment_fullscreen"),
     ) {
         cameraPreview()
+        EnrollmentFaceGuide(modifier = Modifier.fillMaxSize())
+        EnrollmentTopBar(
+            enrollmentAngle = enrollmentAngle,
+            onCancelEnrollment = onCancelEnrollment,
+            modifier = Modifier.align(Alignment.TopCenter),
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(top = 76.dp, bottom = 84.dp),
+        ) {
+            EnrollmentDirectionArrow(
+                angle = enrollmentAngle,
+                modifier = Modifier.align(arrowAlignmentFor(enrollmentAngle)),
+            )
+        }
+        if (!enrollmentStatus.isNullOrBlank()) {
+            Surface(
+                shape = RoundedCornerShape(OVERLAY_CORNER_PERCENT),
+                color = Color.Black.copy(alpha = OVERLAY_ALPHA),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(bottom = 28.dp, start = 20.dp, end = 20.dp),
+            ) {
+                Text(
+                    text = enrollmentStatus,
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EnrollmentTopBar(
+    enrollmentAngle: EnrollmentAngle,
+    onCancelEnrollment: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Surface(
             shape = RoundedCornerShape(OVERLAY_CORNER_PERCENT),
             color = Color.Black.copy(alpha = OVERLAY_ALPHA),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(8.dp),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                EnrollmentAngle.entries.forEachIndexed { index, _ ->
+                    val isDone = index < enrollmentAngle.ordinal
+                    val isCurrent = index == enrollmentAngle.ordinal
+                    Box(
+                        modifier = Modifier
+                            .size(STEP_DOT_SIZE_DP.dp)
+                            .background(
+                                color = when {
+                                    isCurrent -> Color(0xFF10B981)
+                                    isDone -> Color(0xFF34D399).copy(alpha = 0.65f)
+                                    else -> Color.White.copy(alpha = 0.25f)
+                                },
+                                shape = CircleShape,
+                            ),
+                    )
+                }
+            }
+        }
+        Surface(
+            onClick = onCancelEnrollment,
+            shape = RoundedCornerShape(OVERLAY_CORNER_PERCENT),
+            color = Color.Black.copy(alpha = OVERLAY_ALPHA),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+            modifier = Modifier.testTag("btn_cancel_enrollment"),
         ) {
             Text(
-                text = label,
+                text = "Cancel",
                 color = Color.White,
                 style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier
-                    .background(Color.Transparent)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
     }
-    Spacer(modifier = Modifier.height(ENROLLMENT_PREVIEW_SPACING_DP.dp))
+}
+
+@Composable
+private fun EnrollmentFaceGuide(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val ovalWidth = size.minDimension * 0.68f
+        val ovalHeight = ovalWidth * 1.28f
+        val topLeft = Offset(
+            x = (size.width - ovalWidth) / 2f,
+            y = (size.height - ovalHeight) / 2f,
+        )
+        drawOval(
+            color = Color.White.copy(alpha = 0.35f),
+            topLeft = topLeft,
+            size = Size(ovalWidth, ovalHeight),
+            style = Stroke(width = 3.dp.toPx()),
+        )
+    }
+}
+
+@Composable
+private fun EnrollmentDirectionArrow(
+    angle: EnrollmentAngle,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = CircleShape,
+        color = Color.Black.copy(alpha = OVERLAY_ALPHA),
+        border = BorderStroke(2.dp, Color(0xFF10B981)),
+        modifier = modifier
+            .padding(24.dp)
+            .size(ARROW_BADGE_SIZE_DP.dp)
+            .testTag("enrollment_arrow_${angle.name}"),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.size(ARROW_CANVAS_SIZE_DP.dp)) {
+                val stroke = Stroke(
+                    width = 5.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                )
+                val arrowColor = Color(0xFF10B981)
+                if (angle == EnrollmentAngle.FRONT) {
+                    drawCircle(
+                        color = arrowColor,
+                        radius = size.minDimension * 0.34f,
+                        style = stroke,
+                    )
+                    drawCircle(
+                        color = arrowColor,
+                        radius = size.minDimension * 0.12f,
+                    )
+                } else {
+                    val path = buildArrowPath(angle, size.width, size.height)
+                    drawPath(path = path, color = arrowColor, style = stroke)
+                }
+            }
+        }
+    }
+}
+
+private fun arrowAlignmentFor(angle: EnrollmentAngle): Alignment =
+    when (angle) {
+        EnrollmentAngle.FRONT -> Alignment.Center
+        EnrollmentAngle.LEFT -> Alignment.CenterStart
+        EnrollmentAngle.RIGHT -> Alignment.CenterEnd
+        EnrollmentAngle.UP -> Alignment.TopCenter
+        EnrollmentAngle.DOWN -> Alignment.BottomCenter
+    }
+
+private fun buildArrowPath(angle: EnrollmentAngle, width: Float, height: Float): Path {
+    val cx = width / 2f
+    val cy = height / 2f
+    val pad = width * 0.15f
+    val head = width * 0.26f
+    return Path().apply {
+        when (angle) {
+            EnrollmentAngle.LEFT -> {
+                moveTo(width - pad, cy)
+                lineTo(pad, cy)
+                moveTo(pad + head, cy - head)
+                lineTo(pad, cy)
+                lineTo(pad + head, cy + head)
+            }
+            EnrollmentAngle.RIGHT -> {
+                moveTo(pad, cy)
+                lineTo(width - pad, cy)
+                moveTo(width - pad - head, cy - head)
+                lineTo(width - pad, cy)
+                lineTo(width - pad - head, cy + head)
+            }
+            EnrollmentAngle.UP -> {
+                moveTo(cx, height - pad)
+                lineTo(cx, pad)
+                moveTo(cx - head, pad + head)
+                lineTo(cx, pad)
+                lineTo(cx + head, pad + head)
+            }
+            EnrollmentAngle.DOWN -> {
+                moveTo(cx, pad)
+                lineTo(cx, height - pad)
+                moveTo(cx - head, height - pad - head)
+                lineTo(cx, height - pad)
+                lineTo(cx + head, height - pad - head)
+            }
+            EnrollmentAngle.FRONT -> Unit
+        }
+    }
 }
