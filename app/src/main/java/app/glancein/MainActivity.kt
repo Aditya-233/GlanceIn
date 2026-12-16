@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
     private var enrollmentAngle by mutableStateOf<EnrollmentAngle?>(null)
     private var enrollmentStatus by mutableStateOf<String?>(null)
     private var analysisProfile by mutableStateOf(AnalysisProfile.NORMAL)
+    private var suppressDetectionUntilMs: Long = 0L
     private var cameraProvider: ProcessCameraProvider? = null
     private var previewViewRef: PreviewView? = null
 
@@ -287,6 +288,7 @@ class MainActivity : ComponentActivity() {
                                     shouldRunEmbedder = {
                                         container.embedder.isModelAvailable &&
                                             analysisProfile != AnalysisProfile.PAUSED &&
+                                            container.monotonicClock.nowMs() >= suppressDetectionUntilMs &&
                                             (showAdmin && enrollingName != null || livenessChecker.progress >= 0.5f)
                                     },
                                     onObservation = ::handleCameraObservation,
@@ -325,6 +327,12 @@ class MainActivity : ComponentActivity() {
         cameraWatchdog.onFrame(now)
         if (showAdmin && enrollingName != null) {
             handleEnrollmentFrame(faceCount, observation)
+            return
+        }
+        if (now < suppressDetectionUntilMs) {
+            livenessChecker.reset()
+            container.faceMatcher.resetVotes()
+            kioskUi = kioskUi.copy(livenessProgress = 0f, statusHint = "Look at the camera")
             return
         }
         if (faceCount == 0 || observation == null) {
@@ -405,6 +413,9 @@ class MainActivity : ComponentActivity() {
                 ),
             )
             employees = container.loadActiveEmployees()
+            suppressDetectionUntilMs = container.monotonicClock.nowMs() + POST_ENROLL_DETECTION_COOLDOWN_MS
+            livenessChecker.reset()
+            container.faceMatcher.resetVotes()
             enrollingName = null
             enrollmentAngle = null
             enrollmentStatus = "Enrolled $name"
@@ -526,5 +537,9 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
         cameraProvider?.unbindAll()
         analysisExecutor.shutdown()
+    }
+
+    private companion object {
+        const val POST_ENROLL_DETECTION_COOLDOWN_MS = 3_000L
     }
 }
