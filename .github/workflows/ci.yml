@@ -96,16 +96,38 @@ jobs:
           gradle-version: "9.7.0"
           cache-provider: basic
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - name: Decode release keystore (if configured)
+        if: ${{ secrets.KIOSK_KEYSTORE_BASE64 != '' }}
+        env:
+          KIOSK_KEYSTORE_BASE64: ${{ secrets.KIOSK_KEYSTORE_BASE64 }}
+        run: |
+          printf '%s' "$KIOSK_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/kiosk.keystore"
+          echo "KIOSK_KEYSTORE_PATH=$RUNNER_TEMP/kiosk.keystore" >> "$GITHUB_ENV"
       - name: Assemble optimized release APK (R8 full mode + resource shrinking, arm64-v8a)
+        env:
+          KIOSK_KEYSTORE_PASSWORD: ${{ secrets.KIOSK_KEYSTORE_PASSWORD }}
+          KIOSK_KEY_ALIAS: ${{ secrets.KIOSK_KEY_ALIAS }}
+          KIOSK_KEY_PASSWORD: ${{ secrets.KIOSK_KEY_PASSWORD }}
         run: gradle :app:assembleRelease $GRADLE_ARGS
-      - name: Verify APK
+      - name: Verify arm64-v8a APK
         run: bash .github/scripts/verify-apk.sh app/build/outputs/apk/release/app-release.apk
+      - name: Package release asset and checksum
+        env:
+          RELEASE_LABEL: ${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/glancein-${RELEASE_LABEL}-arm64-v8a.apk"
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+          ls -lh dist
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/kiosk.keystore"
       - name: Upload optimized release APK
         uses: actions/upload-artifact@v7
         with:
-          name: glancein-release
-          path: app/build/outputs/apk/release/app-release.apk
-          archive: false
+          name: glancein-release-arm64-v8a
+          path: dist/
           if-no-files-found: error
       - name: Upload R8 mapping
         uses: actions/upload-artifact@v7
@@ -113,3 +135,31 @@ jobs:
           name: r8-mapping
           path: app/build/outputs/mapping/release/
           retention-days: 30
+
+  publish-release:
+    needs: [assemble-release]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified arm64-v8a APK
+        uses: actions/download-artifact@v7
+        with:
+          name: glancein-release-arm64-v8a
+          path: dist
+      - name: Publish arm64-v8a APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.apk dist/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/*.apk dist/SHA256SUMS.txt \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "GlanceIn $TAG" \
+              --generate-notes
+          fi
