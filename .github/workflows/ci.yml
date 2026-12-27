@@ -97,12 +97,15 @@ jobs:
           cache-provider: basic
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: Decode release keystore (if configured)
-        if: ${{ secrets.KIOSK_KEYSTORE_BASE64 != '' }}
         env:
           KIOSK_KEYSTORE_BASE64: ${{ secrets.KIOSK_KEYSTORE_BASE64 }}
         run: |
-          printf '%s' "$KIOSK_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/kiosk.keystore"
-          echo "KIOSK_KEYSTORE_PATH=$RUNNER_TEMP/kiosk.keystore" >> "$GITHUB_ENV"
+          if [[ -n "$KIOSK_KEYSTORE_BASE64" ]]; then
+            printf '%s' "$KIOSK_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/kiosk.keystore"
+            echo "KIOSK_KEYSTORE_PATH=$RUNNER_TEMP/kiosk.keystore" >> "$GITHUB_ENV"
+          else
+            echo "KIOSK_KEYSTORE_BASE64 not set; falling back to debug signing"
+          fi
       - name: Assemble optimized release APK (R8 full mode + resource shrinking, arm64-v8a)
         env:
           KIOSK_KEYSTORE_PASSWORD: ${{ secrets.KIOSK_KEYSTORE_PASSWORD }}
