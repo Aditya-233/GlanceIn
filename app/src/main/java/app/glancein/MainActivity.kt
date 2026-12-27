@@ -440,9 +440,9 @@ class MainActivity : ComponentActivity() {
             statusHint = overrideHint ?: when (val nextState = transition.state) {
                 is KioskState.Locked -> {
                     if (nextState.lastPunchType == PunchType.IN) {
-                        "Tap Clock Out"
+                        "Tap Check Out"
                     } else {
-                        "Tap Clock In"
+                        "Tap Check In"
                     }
                 }
                 is KioskState.Confirmed -> "Recorded!"
