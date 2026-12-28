@@ -19,9 +19,13 @@ import com.glancein.kiosk.domain.model.PunchType
 import com.glancein.kiosk.domain.sync.PunchUploader
 import com.glancein.kiosk.domain.sync.UploadResult
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class OutboxSyncRunner(private val outboxDao: OutboxDao, private val uploader: PunchUploader) {
-    suspend fun flushOnce(): Boolean {
+    // Always run on IO: callers include Main-dispatcher coroutines (onResume),
+    // and the upload path reads DataStore prefs and performs network I/O.
+    suspend fun flushOnce(): Boolean = withContext(Dispatchers.IO) {
         val pending = outboxDao.getPendingPunches()
         if (pending.isNotEmpty()) {
             Log.d(TAG, "Flushing ${pending.size} pending punch(es)")
@@ -54,7 +58,7 @@ class OutboxSyncRunner(private val outboxDao: OutboxDao, private val uploader: P
                 }
             }
         }
-        return allSucceeded
+        allSucceeded
     }
 
     private companion object {

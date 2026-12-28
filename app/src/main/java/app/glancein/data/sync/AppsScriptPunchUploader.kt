@@ -44,8 +44,8 @@ private data class AppsScriptResponseDto(
 )
 
 class AppsScriptPunchUploader(
-    private val webhookUrlProvider: () -> String,
-    private val secretProvider: () -> String,
+    private val webhookUrlProvider: suspend () -> String,
+    private val secretProvider: suspend () -> String,
     private val client: OkHttpClient = defaultClient(),
 ) : PunchUploader {
     private val json = Json { ignoreUnknownKeys = true }

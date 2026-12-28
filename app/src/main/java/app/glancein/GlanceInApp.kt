@@ -16,7 +16,6 @@ import com.glancein.kiosk.domain.model.MonotonicClock
 import com.glancein.kiosk.domain.model.WallClock
 import com.glancein.kiosk.domain.security.FloatArrayCodec
 import com.glancein.kiosk.domain.security.PinHasher
-import kotlinx.coroutines.runBlocking
 
 class AppContainer(application: Application) {
     val monotonicClock = MonotonicClock { android.os.SystemClock.elapsedRealtime() }
@@ -30,8 +29,8 @@ class AppContainer(application: Application) {
     val audioFeedback = AudioFeedback(application)
 
     val uploader = AppsScriptPunchUploader(
-        webhookUrlProvider = { runBlocking { prefs.getWebhookUrl() }.ifBlank { DEFAULT_WEBHOOK_URL } },
-        secretProvider = { runBlocking { prefs.getWebhookSecret() } },
+        webhookUrlProvider = { prefs.getWebhookUrl().ifBlank { DEFAULT_WEBHOOK_URL } },
+        secretProvider = { prefs.getWebhookSecret() },
     )
     val syncRunner = OutboxSyncRunner(database.outboxDao(), uploader)
 
