@@ -133,7 +133,7 @@ class AudioFeedback(context: Context) {
         }
     }
 
-    private fun setVoiceBoostEnabled(utteranceId: String?, enabled: Boolean) {
+    internal fun setVoiceBoostEnabled(utteranceId: String?, enabled: Boolean) {
         if (utteranceId != activeUtteranceId) return
         if (!enabled) {
             activeUtteranceId = null
