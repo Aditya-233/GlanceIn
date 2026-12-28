@@ -180,10 +180,53 @@ class AudioFeedback(context: Context) {
         }
     }
 
+    private data class WavInfo(
+        val audioFormat: Int,
+        val bitsPerSample: Int,
+        val sampleRate: Long,
+        val channels: Int,
+        val dataOffset: Int,
+        val dataSize: Int,
+    )
+
     private fun amplifyWavInPlace(file: File, gain: Float): Boolean {
         val bytes = file.readBytes()
-        if (bytes.size < WAV_MIN_HEADER_BYTES) return false
-        if (!hasAsciiAt(bytes, 0, "RIFF") || !hasAsciiAt(bytes, 8, "WAVE")) return false
+        val info = parseWav(bytes) ?: return false
+        if (info.audioFormat != WAV_PCM_FORMAT || info.bitsPerSample != WAV_BITS_PER_SAMPLE) return false
+        val boundedSize = minOf(info.dataSize, bytes.size - info.dataOffset)
+        if (boundedSize < BYTES_PER_SAMPLE) return false
+        var peak = 0
+        var sumSquares = 0.0
+        val sampleCount = boundedSize / BYTES_PER_SAMPLE
+        for (index in 0 until sampleCount) {
+            val byteIndex = info.dataOffset + index * BYTES_PER_SAMPLE
+            val raw = bytes[byteIndex].toInt() and 0xFF or
+                (bytes[byteIndex + 1].toInt() and 0xFF shl 8)
+            val sample = if (raw >= 32768) raw - 65536 else raw
+            val absolute = abs(sample)
+            if (absolute > peak) {
+                peak = absolute
+            }
+            sumSquares += sample.toDouble() * sample.toDouble()
+            val amplified = (sample.toDouble() * gain.toDouble()).toInt().coerceIn(-32767, 32767)
+            bytes[byteIndex] = (amplified and 0xFF).toByte()
+            bytes[byteIndex + 1] = (amplified shr 8 and 0xFF).toByte()
+        }
+        file.writeBytes(bytes)
+        if (Log.isLoggable(TAG, Log.INFO)) {
+            val rms = sqrt(sumSquares / sampleCount)
+            Log.i(
+                TAG,
+                "TTS WAV amplified gain=$gain peak=$peak rms=${rms.toInt()} " +
+                    "sampleRate=${info.sampleRate} channels=${info.channels}",
+            )
+        }
+        return true
+    }
+
+    private fun parseWav(bytes: ByteArray): WavInfo? {
+        if (bytes.size < WAV_MIN_HEADER_BYTES) return null
+        if (!hasAsciiAt(bytes, 0, "RIFF") || !hasAsciiAt(bytes, 8, "WAVE")) return null
         var audioFormat = -1
         var bitsPerSample = -1
         var sampleRate = 0L
@@ -207,38 +250,11 @@ class AudioFeedback(context: Context) {
             }
             offset += CHUNK_HEADER_BYTES + chunkSize.toInt() + (chunkSize % 2).toInt()
         }
-        if (audioFormat != WAV_PCM_FORMAT || bitsPerSample != WAV_BITS_PER_SAMPLE || dataOffset < 0) {
-            return false
+        return if (dataOffset >= 0) {
+            WavInfo(audioFormat, bitsPerSample, sampleRate, channels, dataOffset, dataSize)
+        } else {
+            null
         }
-        val boundedSize = minOf(dataSize, bytes.size - dataOffset)
-        if (boundedSize < BYTES_PER_SAMPLE) return false
-        var peak = 0
-        var sumSquares = 0.0
-        val sampleCount = boundedSize / BYTES_PER_SAMPLE
-        for (index in 0 until sampleCount) {
-            val byteIndex = dataOffset + index * BYTES_PER_SAMPLE
-            val raw = (bytes[byteIndex].toInt() and 0xFF) or
-                ((bytes[byteIndex + 1].toInt() and 0xFF) shl 8)
-            val sample = if (raw >= 32768) raw - 65536 else raw
-            val absolute = abs(sample)
-            if (absolute > peak) {
-                peak = absolute
-            }
-            sumSquares += sample.toDouble() * sample.toDouble()
-            val amplified = (sample.toDouble() * gain.toDouble()).toInt().coerceIn(-32767, 32767)
-            bytes[byteIndex] = (amplified and 0xFF).toByte()
-            bytes[byteIndex + 1] = ((amplified shr 8) and 0xFF).toByte()
-        }
-        file.writeBytes(bytes)
-        if (Log.isLoggable(TAG, Log.INFO)) {
-            val rms = sqrt(sumSquares / sampleCount)
-            Log.i(
-                TAG,
-                "TTS WAV amplified gain=$gain peak=$peak rms=${rms.toInt()} " +
-                    "sampleRate=$sampleRate channels=$channels",
-            )
-        }
-        return true
     }
 
     private fun hasAsciiAt(bytes: ByteArray, offset: Int, expected: String): Boolean {
@@ -249,16 +265,14 @@ class AudioFeedback(context: Context) {
         return true
     }
 
-    private fun readUInt16Le(bytes: ByteArray, offset: Int): Int {
-        return (bytes[offset].toInt() and 0xFF) or ((bytes[offset + 1].toInt() and 0xFF) shl 8)
-    }
+    private fun readUInt16Le(bytes: ByteArray, offset: Int): Int =
+        bytes[offset].toInt() and 0xFF or (bytes[offset + 1].toInt() and 0xFF shl 8)
 
-    private fun readUInt32Le(bytes: ByteArray, offset: Int): Long {
-        return (bytes[offset].toLong() and 0xFF) or
-            ((bytes[offset + 1].toLong() and 0xFF) shl 8) or
-            ((bytes[offset + 2].toLong() and 0xFF) shl 16) or
-            ((bytes[offset + 3].toLong() and 0xFF) shl 24)
-    }
+    private fun readUInt32Le(bytes: ByteArray, offset: Int): Long =
+        bytes[offset].toLong() and 0xFF or
+            (bytes[offset + 1].toLong() and 0xFF shl 8) or
+            (bytes[offset + 2].toLong() and 0xFF shl 16) or
+            (bytes[offset + 3].toLong() and 0xFF shl 24)
 
     private fun maximizeMediaStreamVolume() {
         val manager = audioManager ?: return
