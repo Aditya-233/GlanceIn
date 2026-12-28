@@ -223,7 +223,7 @@ class AudioFeedback(context: Context) {
                 releaseCoeff * envelope + (1.0 - releaseCoeff) * absolute
             }
             val envelopeDb = 20.0 * log10(maxOf(envelope / PCM_FULL_SCALE, MIN_ENVELOPE))
-            val compressed = sample * gain.toDouble() * pow(10.0, -gainReductionDb(envelopeDb) / 20.0)
+            val compressed = sample * gain.toDouble() * 10.0.pow(-gainReductionDb(envelopeDb) / 20.0)
             val limited = compressed.coerceIn(-limiterCeiling, limiterCeiling).toInt()
             val absoluteAfter = abs(limited)
             if (absoluteAfter > peakAfter) {
