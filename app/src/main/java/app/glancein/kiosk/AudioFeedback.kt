@@ -48,6 +48,11 @@ class AudioFeedback(context: Context) {
                     setVoiceBoostEnabled(utteranceId, false)
                 }
 
+                @Deprecated("Still abstract in the SDK; superseded by onError(String, int)")
+                override fun onError(utteranceId: String?) {
+                    setVoiceBoostEnabled(utteranceId, false)
+                }
+
                 override fun onError(utteranceId: String?, errorCode: Int) {
                     setVoiceBoostEnabled(utteranceId, false)
                 }
