@@ -14,6 +14,9 @@ import java.io.File
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.log10
+import kotlin.math.pow
 import kotlin.math.sqrt
 
 class AudioFeedback(context: Context) {
@@ -195,8 +198,14 @@ class AudioFeedback(context: Context) {
         if (info.audioFormat != WAV_PCM_FORMAT || info.bitsPerSample != WAV_BITS_PER_SAMPLE) return false
         val boundedSize = minOf(info.dataSize, bytes.size - info.dataOffset)
         if (boundedSize < BYTES_PER_SAMPLE) return false
-        var peak = 0
-        var sumSquares = 0.0
+        var peakBefore = 0
+        var peakAfter = 0
+        var sumSquaresBefore = 0.0
+        var sumSquaresAfter = 0.0
+        var envelope = 0.0
+        val attackCoeff = exp(-1.0 / (COMPRESSOR_ATTACK_MS * info.sampleRate / 1000.0))
+        val releaseCoeff = exp(-1.0 / (COMPRESSOR_RELEASE_MS * info.sampleRate / 1000.0))
+        val limiterCeiling = LIMITER_CEILING * PCM_FULL_SCALE
         val sampleCount = boundedSize / BYTES_PER_SAMPLE
         for (index in 0 until sampleCount) {
             val byteIndex = info.dataOffset + index * BYTES_PER_SAMPLE
@@ -204,25 +213,46 @@ class AudioFeedback(context: Context) {
                 (bytes[byteIndex + 1].toInt() and 0xFF shl 8)
             val sample = if (raw >= 32768) raw - 65536 else raw
             val absolute = abs(sample)
-            if (absolute > peak) {
-                peak = absolute
+            if (absolute > peakBefore) {
+                peakBefore = absolute
             }
-            sumSquares += sample.toDouble() * sample.toDouble()
-            val amplified = (sample.toDouble() * gain.toDouble()).toInt().coerceIn(-32767, 32767)
-            bytes[byteIndex] = (amplified and 0xFF).toByte()
-            bytes[byteIndex + 1] = (amplified shr 8 and 0xFF).toByte()
+            sumSquaresBefore += sample.toDouble() * sample.toDouble()
+            envelope = if (absolute > envelope) {
+                attackCoeff * envelope + (1.0 - attackCoeff) * absolute
+            } else {
+                releaseCoeff * envelope + (1.0 - releaseCoeff) * absolute
+            }
+            val envelopeDb = 20.0 * log10(maxOf(envelope / PCM_FULL_SCALE, MIN_ENVELOPE))
+            val compressed = sample * gain.toDouble() * pow(10.0, -gainReductionDb(envelopeDb) / 20.0)
+            val limited = compressed.coerceIn(-limiterCeiling, limiterCeiling).toInt()
+            val absoluteAfter = abs(limited)
+            if (absoluteAfter > peakAfter) {
+                peakAfter = absoluteAfter
+            }
+            sumSquaresAfter += limited.toDouble() * limited.toDouble()
+            bytes[byteIndex] = (limited and 0xFF).toByte()
+            bytes[byteIndex + 1] = (limited shr 8 and 0xFF).toByte()
         }
         file.writeBytes(bytes)
         if (Log.isLoggable(TAG, Log.INFO)) {
-            val rms = sqrt(sumSquares / sampleCount)
+            val rmsBefore = sqrt(sumSquaresBefore / sampleCount)
+            val rmsAfter = sqrt(sumSquaresAfter / sampleCount)
             Log.i(
                 TAG,
-                "TTS WAV amplified gain=$gain peak=$peak rms=${rms.toInt()} " +
-                    "sampleRate=${info.sampleRate} channels=${info.channels}",
+                "TTS WAV compressed makeupGain=$gain peakBefore=$peakBefore rmsBefore=${rmsBefore.toInt()} " +
+                    "peakAfter=$peakAfter rmsAfter=${rmsAfter.toInt()} sampleRate=${info.sampleRate} " +
+                    "channels=${info.channels}",
             )
         }
         return true
     }
+
+    private fun gainReductionDb(envelopeDb: Double): Double =
+        if (envelopeDb > COMPRESSOR_THRESHOLD_DB) {
+            (envelopeDb - COMPRESSOR_THRESHOLD_DB) * (1.0 - 1.0 / COMPRESSOR_RATIO)
+        } else {
+            0.0
+        }
 
     private fun parseWav(bytes: ByteArray): WavInfo? {
         if (bytes.size < WAV_MIN_HEADER_BYTES) return null
@@ -325,8 +355,18 @@ class AudioFeedback(context: Context) {
         const val DEFAULT_PITCH = 1.0f
         const val DEFAULT_SPEECH_RATE = 1.0f
 
-        // 5x amplitude on the synthesized PCM samples before playback.
-        const val VOICE_AMPLITUDE_GAIN = 5.0f
+        // 10x makeup gain (+20 dB) applied after compression, before limiting.
+        const val VOICE_AMPLITUDE_GAIN = 10.0f
+
+        // Feed-forward compressor + limiter ceiling on the synthesized PCM:
+        // raises RMS loudness toward full scale without hard clipping peaks.
+        const val COMPRESSOR_THRESHOLD_DB = -20.0
+        const val COMPRESSOR_RATIO = 2.0
+        const val COMPRESSOR_ATTACK_MS = 10.0
+        const val COMPRESSOR_RELEASE_MS = 200.0
+        const val LIMITER_CEILING = 0.8913
+        const val PCM_FULL_SCALE = 32768.0
+        const val MIN_ENVELOPE = 0.000001
         const val UTTERANCE_ID_PREFIX = "glancein_tts_"
         const val WAV_EXTENSION = ".wav"
         const val WAV_MIN_HEADER_BYTES = 44
