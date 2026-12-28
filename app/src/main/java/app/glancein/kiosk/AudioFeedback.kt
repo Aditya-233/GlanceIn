@@ -128,6 +128,8 @@ class AudioFeedback(context: Context) {
                 manager.getStreamMaxVolume(STREAM_TTS_TYPE),
                 AudioManager.FLAG_REMOVE_SOUND_AND_VIBRATE,
             )
+        }.onFailure { error ->
+            Log.w(TAG, "Failed to set TTS stream volume to max", error)
         }
     }
 
@@ -137,7 +139,9 @@ class AudioFeedback(context: Context) {
             activeUtteranceId = null
         }
         val effect = loudnessEnhancer ?: return
-        runCatching { effect.enabled = enabled }
+        runCatching { effect.enabled = enabled }.onFailure { error ->
+            Log.w(TAG, "Failed to update voice boost enabled=$enabled", error)
+        }
     }
 
     fun playErrorTone() {
@@ -149,6 +153,8 @@ class AudioFeedback(context: Context) {
         runCatching {
             loudnessEnhancer?.enabled = false
             loudnessEnhancer?.release()
+        }.onFailure { error ->
+            Log.w(TAG, "Failed to release loudness enhancer", error)
         }
         tts?.stop()
         tts?.shutdown()
