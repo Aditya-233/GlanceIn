@@ -31,6 +31,8 @@ class AudioFeedback(context: Context) {
     private val utteranceCounter = AtomicInteger(0)
 
     @Volatile private var activeUtteranceId: String? = null
+    @Volatile private var pendingFallbackText: String? = null
+    @Volatile private var pendingRetriedFallback = false
     private var pendingUtteranceFile: File? = null
     private var mediaPlayer: MediaPlayer? = null
 
@@ -94,7 +96,19 @@ class AudioFeedback(context: Context) {
     fun speakConfirmation(text: String, fallbackText: String = text) {
         toneGenerator?.startTone(ToneGenerator.TONE_PROP_ACK, 150)
         if (!ttsReady) return
+        val engine = tts ?: return
+        if (!supportsHindiScript && TtsVoiceSelector.hasInstalledHindiVoice(engine)) {
+            val refreshed = TtsVoiceSelector.configureEngine(engine, DEFAULT_PITCH, DEFAULT_SPEECH_RATE)
+            ttsReady = refreshed.ready
+            supportsHindiScript = refreshed.supportsHindiScript
+        }
         val spokenText = if (supportsHindiScript) text else fallbackText
+        pendingFallbackText = fallbackText
+        pendingRetriedFallback = !supportsHindiScript
+        enqueueSynthesis(spokenText)
+    }
+
+    private fun enqueueSynthesis(spokenText: String) {
         stopCurrentPlayback()
         maximizeMediaStreamVolume()
         val utteranceId = UTTERANCE_ID_PREFIX + utteranceCounter.incrementAndGet()
@@ -127,6 +141,23 @@ class AudioFeedback(context: Context) {
 
     internal fun onSynthesisFailed(utteranceId: String?) {
         if (utteranceId != activeUtteranceId) return
+        val fallback = pendingFallbackText
+        val engine = tts
+        if (!pendingRetriedFallback && fallback != null && engine != null) {
+            Log.w(TAG, "TTS synthesis failed utterance=$utteranceId; retrying with en-IN fallback")
+            pendingRetriedFallback = true
+            mainHandler.post {
+                val res = TtsVoiceSelector.configureEnglishFallback(engine, DEFAULT_PITCH, DEFAULT_SPEECH_RATE)
+                ttsReady = res.ready
+                supportsHindiScript = res.supportsHindiScript
+                if (ttsReady) {
+                    enqueueSynthesis(fallback)
+                } else {
+                    clearPendingUtterance()
+                }
+            }
+            return
+        }
         Log.w(TAG, "TTS synthesis failed utterance=$utteranceId")
         clearPendingUtterance()
     }
@@ -322,6 +353,7 @@ class AudioFeedback(context: Context) {
         pendingUtteranceFile?.delete()
         pendingUtteranceFile = null
         activeUtteranceId = null
+        pendingFallbackText = null
     }
 
     fun playErrorTone() {

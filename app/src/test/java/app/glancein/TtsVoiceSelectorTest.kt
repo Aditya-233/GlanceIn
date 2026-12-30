@@ -1,6 +1,7 @@
 package app.glancein
 
 import android.app.Application
+import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice
 import app.glancein.kiosk.TtsVoiceSelector
 import java.util.Locale
@@ -49,5 +50,19 @@ class TtsVoiceSelectorTest {
             TtsVoiceSelector.pickPreferredVoice(setOf(enInMale, usVoice))?.name,
         )
         assertNull(TtsVoiceSelector.pickPreferredVoice(setOf(usVoice)))
+    }
+
+    @Test
+    fun skipsUninstalledHindiVoiceInFavorOfInstalledEnglishIndiaVoice() {
+        val uninstalledHi = fakeVoice(
+            "hi-in-x-hie-local",
+            Locale.forLanguageTag("hi-IN"),
+            features = setOf(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED),
+        )
+        val installedEnIn = fakeVoice("en-in-x-end-local", Locale.forLanguageTag("en-IN"))
+        assertEquals(
+            "en-in-x-end-local",
+            TtsVoiceSelector.pickPreferredVoice(setOf(uninstalledHi, installedEnIn))?.name,
+        )
     }
 }

@@ -36,12 +36,47 @@ internal object TtsVoiceSelector {
     ): VoiceSelectionResult {
         val availableVoices = runCatching { engine.voices }.getOrNull().orEmpty()
         val chosenVoice = pickPreferredVoice(availableVoices)
+        return applySelection(engine, availableVoices, chosenVoice, pitch, speechRate, allowHindiLocale = true)
+    }
+
+    fun configureEnglishFallback(
+        engine: TextToSpeech,
+        pitch: Float,
+        speechRate: Float,
+    ): VoiceSelectionResult {
+        val availableVoices = runCatching { engine.voices }.getOrNull().orEmpty()
+        val chosenVoice = pickPreferredEnglishVoice(availableVoices)
+        return applySelection(engine, availableVoices, chosenVoice, pitch, speechRate, allowHindiLocale = false)
+    }
+
+    fun hasInstalledHindiVoice(engine: TextToSpeech): Boolean {
+        val voices = runCatching { engine.voices }.getOrNull().orEmpty()
+        return voices.any {
+            it.locale.language == HI_IN_LOCALE.language &&
+                it.locale.country == "IN" &&
+                isInstalled(it) &&
+                !it.isNetworkConnectionRequired
+        }
+    }
+
+    private fun applySelection(
+        engine: TextToSpeech,
+        availableVoices: Set<Voice>,
+        chosenVoice: Voice?,
+        pitch: Float,
+        speechRate: Float,
+        allowHindiLocale: Boolean,
+    ): VoiceSelectionResult {
         var selectedLocale: Locale? = null
         if (chosenVoice != null && engine.setVoice(chosenVoice) == TextToSpeech.SUCCESS) {
             selectedLocale = chosenVoice.locale
         }
         if (selectedLocale == null) {
-            val candidates = listOf(HI_IN_LOCALE, EN_IN_LOCALE, Locale.ENGLISH, Locale.US)
+            val candidates = if (allowHindiLocale) {
+                listOf(HI_IN_LOCALE, EN_IN_LOCALE, Locale.ENGLISH, Locale.US)
+            } else {
+                listOf(EN_IN_LOCALE, Locale.ENGLISH, Locale.US)
+            }
             selectedLocale = candidates.firstOrNull { locale ->
                 engine.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE &&
                     engine.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE
@@ -63,25 +98,42 @@ internal object TtsVoiceSelector {
     }
 
     fun pickPreferredVoice(availableVoices: Set<Voice>): Voice? {
-        val preferredHi = PREFERRED_HI_IN_MALE_VOICES.firstNotNullOfOrNull { name ->
-            availableVoices.firstOrNull { it.name == name }
-        }
-        val anyHiIn = availableVoices
-            .filter { it.locale.language == HI_IN_LOCALE.language && it.locale.country == "IN" }
-            .minByOrNull { voiceSortScore(it) }
-        val preferredEnIn = PREFERRED_EN_IN_MALE_VOICES.firstNotNullOfOrNull { name ->
-            availableVoices.firstOrNull { it.name == name }
-        }
+        val installedHindi = pickMatchingVoice(availableVoices, PREFERRED_HI_IN_MALE_VOICES, requireInstalled = true)
+            ?: availableVoices
+                .filter { it.locale.language == HI_IN_LOCALE.language && it.locale.country == "IN" && isInstalled(it) }
+                .minByOrNull { voiceSortScore(it) }
+        val installedEnglish = pickPreferredEnglishVoice(availableVoices)
+        val uninstalledHindi = pickMatchingVoice(availableVoices, PREFERRED_HI_IN_MALE_VOICES, requireInstalled = false)
+        return installedHindi ?: installedEnglish ?: uninstalledHindi
+    }
+
+    private fun pickPreferredEnglishVoice(availableVoices: Set<Voice>): Voice? {
+        val preferred = pickMatchingVoice(availableVoices, PREFERRED_EN_IN_MALE_VOICES, requireInstalled = true)
+            ?: pickMatchingVoice(availableVoices, PREFERRED_EN_IN_MALE_VOICES, requireInstalled = false)
         val anyEnIn = availableVoices
             .filter { it.locale.language == EN_IN_LOCALE.language && it.locale.country == "IN" }
             .minByOrNull { voiceSortScore(it) }
-        return preferredHi ?: anyHiIn ?: preferredEnIn ?: anyEnIn
+        return preferred ?: anyEnIn
     }
 
+    private fun pickMatchingVoice(
+        availableVoices: Set<Voice>,
+        preferredNames: List<String>,
+        requireInstalled: Boolean,
+    ): Voice? = preferredNames.firstNotNullOfOrNull { name ->
+        availableVoices.firstOrNull {
+            it.name == name && (!requireInstalled || isInstalled(it))
+        }
+    }
+
+    private fun isInstalled(voice: Voice): Boolean =
+        !voice.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
+
     private fun voiceSortScore(voice: Voice): Int {
+        val installedPenalty = if (isInstalled(voice)) 0 else 4
         val networkPenalty = if (voice.isNetworkConnectionRequired) 2 else 0
         val isMale = isMaleLabel(voice.name) || voice.features.any(::isMaleLabel)
-        return networkPenalty + if (isMale) 0 else 1
+        return installedPenalty + networkPenalty + if (isMale) 0 else 1
     }
 
     private fun isMaleLabel(label: String): Boolean =

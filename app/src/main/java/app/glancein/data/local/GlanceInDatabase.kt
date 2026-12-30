@@ -10,8 +10,6 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Entity(tableName = "employees")
 data class EmployeeEntity(
@@ -99,16 +97,10 @@ abstract class GlanceInDatabase : RoomDatabase() {
     abstract fun outboxDao(): OutboxDao
 
     companion object {
-        val MIGRATION_1_2 = object : Migration(1, 2) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE employees ADD COLUMN spokenName TEXT")
-            }
-        }
-
         fun create(context: Context): GlanceInDatabase = Room.databaseBuilder(
             context.applicationContext,
             GlanceInDatabase::class.java,
             "glancein.db",
-        ).addMigrations(MIGRATION_1_2).build()
+        ).fallbackToDestructiveMigration(dropAllTables = true).build()
     }
 }
