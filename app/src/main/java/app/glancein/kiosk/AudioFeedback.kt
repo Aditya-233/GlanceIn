@@ -11,6 +11,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 
@@ -164,9 +165,17 @@ class AudioFeedback(context: Context) {
     }
 
     private fun playNormalizedFile(file: File) {
-        val normalized = runCatching { WavAudioNormalizer.normalizeInPlace(file) }.getOrDefault(false)
-        if (!normalized) {
+        val stats = runCatching { WavAudioNormalizer.normalizeInPlace(file) }.getOrNull()
+        if (stats == null) {
             Log.w(TAG, "WAV normalization skipped; playing synthesized speech unmodified")
+        } else if (Log.isLoggable(TAG, Log.INFO)) {
+            Log.i(
+                TAG,
+                "TTS WAV normalized gain=${String.format(Locale.US, "%.2f", stats.gain)} " +
+                    "peakBefore=${stats.peakBefore} rmsBefore=${stats.rmsBefore} " +
+                    "peakAfter=${stats.peakAfter} rmsAfter=${stats.rmsAfter} " +
+                    "sampleRate=${stats.sampleRate} channels=${stats.channels}",
+            )
         }
         val player = MediaPlayer()
         mediaPlayer = player

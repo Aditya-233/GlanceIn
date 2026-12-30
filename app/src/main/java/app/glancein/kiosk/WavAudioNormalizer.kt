@@ -1,14 +1,21 @@
 package app.glancein.kiosk
 
-import android.util.Log
 import java.io.File
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.sqrt
 import kotlin.math.tanh
 
+internal data class WavNormalizationStats(
+    val gain: Double,
+    val peakBefore: Int,
+    val rmsBefore: Int,
+    val peakAfter: Int,
+    val rmsAfter: Int,
+    val sampleRate: Long,
+    val channels: Int,
+)
+
 internal object WavAudioNormalizer {
-    private const val TAG = "GlanceInAudio"
     private const val TARGET_RMS = 5500.0
     private const val MAX_MAKEUP_GAIN = 4.0
     private const val SOFT_CLIP_HEADROOM = 1.25
@@ -33,29 +40,33 @@ internal object WavAudioNormalizer {
         val dataSize: Int,
     )
 
-    fun normalizeInPlace(file: File): Boolean {
+    fun normalizeInPlace(file: File): WavNormalizationStats? {
         val bytes = file.readBytes()
-        val info = parseWav(bytes) ?: return false
-        if (info.audioFormat != WAV_PCM_FORMAT || info.bitsPerSample != WAV_BITS_PER_SAMPLE) return false
-        val boundedSize = minOf(info.dataSize, bytes.size - info.dataOffset)
-        if (boundedSize < BYTES_PER_SAMPLE) return false
+        val info = parseWav(bytes)
+        val boundedSize = if (info != null) minOf(info.dataSize, bytes.size - info.dataOffset) else 0
+        val validPcm = info != null &&
+            info.audioFormat == WAV_PCM_FORMAT &&
+            info.bitsPerSample == WAV_BITS_PER_SAMPLE &&
+            boundedSize >= BYTES_PER_SAMPLE
+        if (!validPcm || info == null) return null
+
         val sampleCount = boundedSize / BYTES_PER_SAMPLE
         val (peakBefore, sumSquaresBefore) = measureLevels(bytes, info.dataOffset, sampleCount)
         val rmsBefore = sqrt(sumSquaresBefore / sampleCount)
-        if (rmsBefore <= 1.0) return false
+        if (rmsBefore <= 1.0) return null
+
         val gain = computeMakeupGain(peakBefore, rmsBefore)
         val (peakAfter, sumSquaresAfter) = applySoftGain(bytes, info.dataOffset, sampleCount, gain)
         file.writeBytes(bytes)
-        if (Log.isLoggable(TAG, Log.INFO)) {
-            val rmsAfter = sqrt(sumSquaresAfter / sampleCount)
-            Log.i(
-                TAG,
-                "TTS WAV normalized gain=${String.format(Locale.US, "%.2f", gain)} peakBefore=$peakBefore " +
-                    "rmsBefore=${rmsBefore.toInt()} peakAfter=$peakAfter rmsAfter=${rmsAfter.toInt()} " +
-                    "sampleRate=${info.sampleRate} channels=${info.channels}",
-            )
-        }
-        return true
+        return WavNormalizationStats(
+            gain = gain,
+            peakBefore = peakBefore,
+            rmsBefore = rmsBefore.toInt(),
+            peakAfter = peakAfter,
+            rmsAfter = sqrt(sumSquaresAfter / sampleCount).toInt(),
+            sampleRate = info.sampleRate,
+            channels = info.channels,
+        )
     }
 
     private fun measureLevels(
@@ -77,7 +88,7 @@ internal object WavAudioNormalizer {
     private fun computeMakeupGain(peakBefore: Int, rmsBefore: Double): Double {
         val desiredGain = (TARGET_RMS / rmsBefore).coerceIn(1.0, MAX_MAKEUP_GAIN)
         val maxSafeGain = if (peakBefore > 0) {
-            (SOFT_CLIP_HEADROOM * PCM_FULL_SCALE) / peakBefore
+            SOFT_CLIP_HEADROOM * PCM_FULL_SCALE / peakBefore
         } else {
             MAX_MAKEUP_GAIN
         }

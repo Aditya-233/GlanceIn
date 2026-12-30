@@ -1,5 +1,6 @@
-package app.glancein.kiosk
+package app.glancein
 
+import app.glancein.kiosk.WavAudioNormalizer
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
@@ -7,6 +8,7 @@ import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.math.sqrt
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -19,7 +21,7 @@ class WavAudioNormalizerTest {
     @Test
     fun avoidsHardClippingOnLoudSignalAndBoostsQuietSignal() {
         val loudFile = writeSineWav(tempFolder.newFile("loud.wav"), amplitude = 23_000, samples = 2400)
-        assertTrue(WavAudioNormalizer.normalizeInPlace(loudFile))
+        assertNotNull(WavAudioNormalizer.normalizeInPlace(loudFile))
         val loudAfter = readPcmSamples(loudFile)
         val loudPeak = loudAfter.maxOf { abs(it) }
         val loudRms = sqrt(loudAfter.sumOf { it.toDouble() * it.toDouble() } / loudAfter.size)
@@ -27,7 +29,7 @@ class WavAudioNormalizerTest {
         assertTrue("Expected moderate RMS without squashing, got $loudRms", loudRms in 4_500.0..20_000.0)
 
         val quietFile = writeSineWav(tempFolder.newFile("quiet.wav"), amplitude = 1_500, samples = 2400)
-        assertTrue(WavAudioNormalizer.normalizeInPlace(quietFile))
+        assertNotNull(WavAudioNormalizer.normalizeInPlace(quietFile))
         val quietAfter = readPcmSamples(quietFile)
         val quietPeak = quietAfter.maxOf { abs(it) }
         assertTrue("Expected quiet signal boosted above 4000, got $quietPeak", quietPeak > 4_000)
