@@ -42,13 +42,12 @@ internal object WavAudioNormalizer {
 
     fun normalizeInPlace(file: File): WavNormalizationStats? {
         val bytes = file.readBytes()
-        val info = parseWav(bytes)
-        val boundedSize = if (info != null) minOf(info.dataSize, bytes.size - info.dataOffset) else 0
-        val validPcm = info != null &&
-            info.audioFormat == WAV_PCM_FORMAT &&
+        val info = parseWav(bytes) ?: return null
+        val boundedSize = minOf(info.dataSize, bytes.size - info.dataOffset)
+        val validPcm = info.audioFormat == WAV_PCM_FORMAT &&
             info.bitsPerSample == WAV_BITS_PER_SAMPLE &&
             boundedSize >= BYTES_PER_SAMPLE
-        if (!validPcm || info == null) return null
+        if (!validPcm) return null
 
         val sampleCount = boundedSize / BYTES_PER_SAMPLE
         val (peakBefore, sumSquaresBefore) = measureLevels(bytes, info.dataOffset, sampleCount)
