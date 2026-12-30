@@ -451,7 +451,7 @@ class MainActivity : ComponentActivity() {
 
     private fun previewEmployeeVoice(name: String) {
         val spoken = HindiNameTransliterator.resolveSpokenName(name)
-        container.audioFeedback.speakConfirmation("$spoken, clocked in", "Clocked in, $name")
+        container.audioFeedback.speakConfirmation("Welcome to Office, $spoken", "Welcome to Office, $name")
     }
 
     private fun cancelEnrollment() {

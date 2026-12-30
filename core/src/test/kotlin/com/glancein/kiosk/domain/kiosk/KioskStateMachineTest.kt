@@ -51,8 +51,8 @@ class KioskStateMachineTest {
         assertTrue(t2.state is KioskState.Confirmed)
         assertTrue(t2.effects.any { it is KioskEffect.EnqueuePunch })
         val speak = t2.effects.filterIsInstance<KioskEffect.Speak>().single()
-        assertEquals("राहुल, clocked in", speak.text)
-        assertEquals("Clocked in, Rahul", speak.fallbackText)
+        assertEquals("Welcome to Office, राहुल", speak.text)
+        assertEquals("Welcome to Office, Rahul", speak.fallbackText)
         assertTrue(t2.effects.any { it is KioskEffect.PersistCooldown })
     }
 
@@ -67,8 +67,8 @@ class KioskStateMachineTest {
 
         val t2 = sm.reduce(locked, KioskEvent.ButtonPressed(PunchType.IN, nowMs = 2_000L, wallMs = 11_000L))
         val speak = t2.effects.filterIsInstance<KioskEffect.Speak>().single()
-        assertEquals("आदित्य जी, clocked in", speak.text)
-        assertEquals("Clocked in, Aditya", speak.fallbackText)
+        assertEquals("Welcome to Office, आदित्य जी", speak.text)
+        assertEquals("Welcome to Office, Aditya", speak.fallbackText)
     }
 
     @Test
@@ -210,8 +210,11 @@ class KioskStateMachineTest {
         ).state as KioskState.Locked
         assertEquals(PunchType.IN, locked2.lastPunchType)
         assertEquals(locked2, sm.reduce(locked2, KioskEvent.ButtonPressed(PunchType.IN, 2_000L, 21_000L)).state)
-        val confirmedOut = sm.reduce(locked2, KioskEvent.ButtonPressed(PunchType.OUT, 3_000L, 22_000L)).state
-        assertTrue(confirmedOut is KioskState.Confirmed)
+        val outTransition = sm.reduce(locked2, KioskEvent.ButtonPressed(PunchType.OUT, 3_000L, 22_000L))
+        assertTrue(outTransition.state is KioskState.Confirmed)
+        val outSpeak = outTransition.effects.filterIsInstance<KioskEffect.Speak>().single()
+        assertEquals("Check out, ${HindiNameTransliterator.resolveSpokenName("Adi")}", outSpeak.text)
+        assertEquals("Check out, Adi", outSpeak.fallbackText)
 
         // Next calendar day (midnight reset) clears lastPunchType back to null (CLOCK IN)
         val smNextDay = KioskStateMachine(
