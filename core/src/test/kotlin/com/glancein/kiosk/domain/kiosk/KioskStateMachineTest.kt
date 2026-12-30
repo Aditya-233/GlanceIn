@@ -39,7 +39,7 @@ class KioskStateMachineTest {
     }
 
     @Test
-    fun matchLocksFor10SecondsAndAcceptsClockInBeforeDeadline() {
+    fun matchLocksFor10SecondsAndAcceptsCheckInBeforeDeadline() {
         val sm = newMachine()
         val match = MatchResult.Match("e1", "Rahul", 0.91f, marginOk = true)
         val t1 = sm.reduce(KioskState.Idle, KioskEvent.FrameObserved(1, match, nowMs = 1_000L, wallMs = 10_000L))
@@ -198,7 +198,7 @@ class KioskStateMachineTest {
             KioskEvent.FrameObserved(1, match, 1_000L, 1_000L),
         ).state as KioskState.Locked
         assertEquals(null, locked1.lastPunchType)
-        // Duplicate OUT while not clocked in is ignored
+        // Duplicate OUT while not checked in is ignored
         assertEquals(locked1, sm.reduce(locked1, KioskEvent.ButtonPressed(PunchType.OUT, 2_000L, 2_000L)).state)
         val confirmedIn = sm.reduce(locked1, KioskEvent.ButtonPressed(PunchType.IN, 3_000L, 3_000L)).state
         assertTrue(confirmedIn is KioskState.Confirmed)
@@ -216,7 +216,7 @@ class KioskStateMachineTest {
         assertEquals("Check out, ${HindiNameTransliterator.resolveSpokenName("Adi")}", outSpeak.text)
         assertEquals("Check out, Adi", outSpeak.fallbackText)
 
-        // Next calendar day (midnight reset) clears lastPunchType back to null (CLOCK IN)
+        // Next calendar day (midnight reset) clears lastPunchType back to null (CHECK IN)
         val smNextDay = KioskStateMachine(
             config = KioskConfig(punchCooldownMs = 15_000L),
             idGenerator = IdGenerator { "u2" },

@@ -144,8 +144,8 @@ class MainActivity : ComponentActivity() {
                 } else {
                     KioskScreenContent(
                         ui = kioskUi,
-                        onClockIn = { onPunchButton(PunchType.IN) },
-                        onClockOut = { onPunchButton(PunchType.OUT) },
+                        onCheckIn = { onPunchButton(PunchType.IN) },
+                        onCheckOut = { onPunchButton(PunchType.OUT) },
                         onAdminLongPress = { showAdmin = true },
                         isFrontCamera = isFrontCamera,
                         onToggleCamera = {

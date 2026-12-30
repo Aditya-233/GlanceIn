@@ -24,43 +24,43 @@ class KioskScreenTest {
     val composeRule = createComposeRule()
 
     @Test
-    fun lockedStateShowsClockInAndClockOutButtons() {
+    fun lockedStateShowsCheckInAndHidesCheckOutButton() {
         var clickedIn = false
         composeRule.setContent {
             KioskScreenContent(
                 ui = KioskUiModel(
                     state = KioskState.Locked("e1", "Rahul", 0.91f, 1000L, 11000L),
-                    statusHint = "Confirm Clock In or Clock Out",
+                    statusHint = "Tap Check In",
                 ),
-                onClockIn = { clickedIn = true },
-                onClockOut = {},
+                onCheckIn = { clickedIn = true },
+                onCheckOut = {},
                 onAdminLongPress = {},
             )
         }
         composeRule.onNodeWithText("Welcome, Rahul").assertIsDisplayed()
-        composeRule.onNodeWithTag("btn_clock_in").performClick()
+        composeRule.onNodeWithTag("btn_check_in").performClick()
         assertTrue(clickedIn)
-        composeRule.onNodeWithTag("btn_clock_out").assertDoesNotExist()
+        composeRule.onNodeWithTag("btn_check_out").assertDoesNotExist()
     }
 
     @Test
-    fun lockedAfterClockInShowsOnlyClockOutButton() {
+    fun lockedAfterCheckInShowsOnlyCheckOutButton() {
         var clickedOut = false
         composeRule.setContent {
             KioskScreenContent(
                 ui = KioskUiModel(
                     state = KioskState.Locked("e1", "Rahul", 0.91f, 1000L, 11000L, lastPunchType = PunchType.IN),
-                    statusHint = "Tap Clock Out",
+                    statusHint = "Tap Check Out",
                 ),
-                onClockIn = {},
-                onClockOut = { clickedOut = true },
+                onCheckIn = {},
+                onCheckOut = { clickedOut = true },
                 onAdminLongPress = {},
             )
         }
         composeRule.onNodeWithText("Welcome, Rahul").assertIsDisplayed()
-        composeRule.onNodeWithTag("btn_clock_out").performClick()
+        composeRule.onNodeWithTag("btn_check_out").performClick()
         assertTrue(clickedOut)
-        composeRule.onNodeWithTag("btn_clock_in").assertDoesNotExist()
+        composeRule.onNodeWithTag("btn_check_in").assertDoesNotExist()
     }
 
     @Test
@@ -69,8 +69,8 @@ class KioskScreenTest {
         composeRule.setContent {
             KioskScreenContent(
                 ui = KioskUiModel(),
-                onClockIn = {},
-                onClockOut = {},
+                onCheckIn = {},
+                onCheckOut = {},
                 onAdminLongPress = {},
                 isFrontCamera = true,
                 onToggleCamera = { toggled = true },
@@ -89,12 +89,12 @@ class KioskScreenTest {
                     state = KioskState.CooldownNotice("e1", "Rahul", 45_000L),
                     statusHint = "Cooldown active",
                 ),
-                onClockIn = {},
-                onClockOut = {},
+                onCheckIn = {},
+                onCheckOut = {},
                 onAdminLongPress = {},
             )
         }
         composeRule.onNodeWithTag("cooldown_banner").assertIsDisplayed()
-        composeRule.onNodeWithTag("btn_clock_in").assertDoesNotExist()
+        composeRule.onNodeWithTag("btn_check_in").assertDoesNotExist()
     }
 }

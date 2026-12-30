@@ -47,8 +47,8 @@ data class KioskUiModel(
 @Composable
 fun KioskScreenContent(
     ui: KioskUiModel,
-    onClockIn: () -> Unit,
-    onClockOut: () -> Unit,
+    onCheckIn: () -> Unit,
+    onCheckOut: () -> Unit,
     onAdminLongPress: () -> Unit,
     modifier: Modifier = Modifier,
     isFrontCamera: Boolean = true,
@@ -105,8 +105,8 @@ fun KioskScreenContent(
                     LockedConfirmationCard(
                         name = state.name,
                         lastPunchType = state.lastPunchType,
-                        onClockIn = onClockIn,
-                        onClockOut = onClockOut,
+                        onCheckIn = onCheckIn,
+                        onCheckOut = onCheckOut,
                     )
                 }
                 is KioskState.Confirmed -> {
@@ -235,10 +235,10 @@ private fun StatusPill(
 private fun LockedConfirmationCard(
     name: String,
     lastPunchType: PunchType?,
-    onClockIn: () -> Unit,
-    onClockOut: () -> Unit,
+    onCheckIn: () -> Unit,
+    onCheckOut: () -> Unit,
 ) {
-    val isClockedIn = lastPunchType == PunchType.IN
+    val isCheckedIn = lastPunchType == PunchType.IN
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF0A0A0B)),
@@ -257,20 +257,20 @@ private fun LockedConfirmationCard(
                 letterSpacing = (-0.02).em,
             )
             Spacer(modifier = Modifier.height(16.dp))
-            if (isClockedIn) {
+            if (isCheckedIn) {
                 Button(
-                    onClick = onClockOut,
+                    onClick = onCheckOut,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(64.dp)
-                        .testTag("btn_clock_out"),
+                        .testTag("btn_check_out"),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFFDC2626),
                         contentColor = Color.White,
                     ),
                 ) {
                     Text(
-                        text = "CLOCK OUT",
+                        text = "CHECK OUT",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.06.em,
@@ -278,18 +278,18 @@ private fun LockedConfirmationCard(
                 }
             } else {
                 Button(
-                    onClick = onClockIn,
+                    onClick = onCheckIn,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(64.dp)
-                        .testTag("btn_clock_in"),
+                        .testTag("btn_check_in"),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Color(0xFF10B981),
                         contentColor = Color.Black,
                     ),
                 ) {
                     Text(
-                        text = "CLOCK IN",
+                        text = "CHECK IN",
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.06.em,
@@ -302,7 +302,7 @@ private fun LockedConfirmationCard(
 
 @Composable
 private fun ConfirmedBanner(name: String, type: PunchType) {
-    val label = if (type == PunchType.IN) "Clocked In" else "Clocked Out"
+    val label = if (type == PunchType.IN) "Checked In" else "Checked Out"
     Surface(
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.35f)),
