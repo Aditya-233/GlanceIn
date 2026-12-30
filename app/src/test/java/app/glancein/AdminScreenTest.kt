@@ -5,11 +5,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import app.glancein.ui.admin.AdminScreen
 import com.glancein.kiosk.domain.admin.EnrollmentAngle
 import org.junit.Assert.assertEquals
@@ -96,9 +97,11 @@ class AdminScreenTest {
                 },
             )
         }
-        composeRule.onNodeWithText("New Employee Name").performTextInput("Aditya")
-        composeRule.onNodeWithTag("input_spoken_name").performTextInput("आदित्य")
-        composeRule.onNodeWithText("Add Employee (5-Angle Scan)").performClick()
+        composeRule.onNodeWithTag("input_employee_name").performTextReplacement("Aditya")
+        composeRule.onNodeWithTag("input_spoken_name").performTextReplacement("आदित्य")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("btn_add_employee").assertIsEnabled().performClick()
+        composeRule.waitForIdle()
         assertEquals("Aditya", enrolledName)
         assertEquals("आदित्य", enrolledSpoken)
     }

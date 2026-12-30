@@ -278,7 +278,9 @@ private fun AddEmployeeSection(
             onValueChange = { name = it },
             label = { Text("New Employee Name") },
             singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_employee_name"),
         )
         OutlinedTextField(
             value = spokenName,
@@ -334,7 +336,9 @@ private fun AddEmployeeActions(
         Button(
             onClick = onEnroll,
             enabled = canEnroll,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .testTag("btn_add_employee"),
         ) {
             Text(if (isCapturing) "Capturing..." else "Add Employee (5-Angle Scan)")
         }
