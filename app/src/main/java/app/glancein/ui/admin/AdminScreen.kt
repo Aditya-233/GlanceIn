@@ -102,14 +102,12 @@ fun AdminScreen(
         if (!isPinVerified) {
             PinGateSection(pinError = pinError, onVerifyPin = onVerifyPin)
         } else {
-            SyncSection(
+            AdminDashboardList(
                 pendingSyncCount = pendingSyncCount,
                 onSyncNow = onSyncNow,
-            )
-            Spacer(modifier = Modifier.height(20.dp))
-            AddEmployeeSection(
                 enrollmentAngle = enrollmentAngle,
                 enrollmentStatus = enrollmentStatus,
+                employees = employees,
                 onStartEnrollment = { name, spoken ->
                     if (onStartEnrollmentWithSpoken != null) {
                         onStartEnrollmentWithSpoken(name, spoken)
@@ -118,10 +116,53 @@ fun AdminScreen(
                     }
                 },
                 onPreviewVoice = onPreviewVoice,
+                onDeleteEmployee = onDeleteEmployee,
             )
-            Spacer(modifier = Modifier.height(20.dp))
-            EmployeeListSection(
-                employees = employees,
+        }
+    }
+}
+
+@Composable
+private fun AdminDashboardList(
+    pendingSyncCount: Int,
+    onSyncNow: () -> Unit,
+    enrollmentAngle: EnrollmentAngle?,
+    enrollmentStatus: String?,
+    employees: List<Employee>,
+    onStartEnrollment: (String, String?) -> Unit,
+    onPreviewVoice: ((String, String?) -> Unit)?,
+    onDeleteEmployee: (String) -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            SyncSection(
+                pendingSyncCount = pendingSyncCount,
+                onSyncNow = onSyncNow,
+            )
+        }
+        item {
+            Spacer(modifier = Modifier.height(8.dp))
+            AddEmployeeSection(
+                enrollmentAngle = enrollmentAngle,
+                enrollmentStatus = enrollmentStatus,
+                onStartEnrollment = onStartEnrollment,
+                onPreviewVoice = onPreviewVoice,
+            )
+        }
+        item {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Enrolled Employees (${employees.size})",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+        items(employees, key = { it.id }) { emp ->
+            EmployeeRowCard(
+                emp = emp,
                 onDeleteEmployee = onDeleteEmployee,
                 onPreviewVoice = onPreviewVoice,
             )
@@ -130,64 +171,54 @@ fun AdminScreen(
 }
 
 @Composable
-private fun EmployeeListSection(
-    employees: List<Employee>,
+private fun EmployeeRowCard(
+    emp: Employee,
     onDeleteEmployee: (String) -> Unit,
     onPreviewVoice: ((String, String?) -> Unit)? = null,
 ) {
-    Text(
-        text = "Enrolled Employees (${employees.size})",
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onBackground,
-    )
-    Spacer(modifier = Modifier.height(8.dp))
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(employees, key = { it.id }) { emp ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                ),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+        ),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
+        shape = RoundedCornerShape(12.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = emp.name,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = "Voice: ${HindiNameTransliterator.resolveSpokenName(emp.name, emp.spokenName)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onPreviewVoice != null) {
+                    OutlinedButton(
+                        onClick = { onPreviewVoice(emp.name, emp.spokenName) },
+                    ) {
+                        Text("Test")
+                    }
+                }
+                OutlinedButton(
+                    onClick = { onDeleteEmployee(emp.id) },
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = Color(0xFFF87171),
+                    ),
+                    border = BorderStroke(1.dp, Color(0xFFF87171).copy(alpha = 0.35f)),
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = emp.name,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "Voice: ${HindiNameTransliterator.resolveSpokenName(emp.name, emp.spokenName)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (onPreviewVoice != null) {
-                            OutlinedButton(
-                                onClick = { onPreviewVoice(emp.name, emp.spokenName) },
-                            ) {
-                                Text("Test")
-                            }
-                        }
-                        OutlinedButton(
-                            onClick = { onDeleteEmployee(emp.id) },
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = Color(0xFFF87171),
-                            ),
-                            border = BorderStroke(1.dp, Color(0xFFF87171).copy(alpha = 0.35f)),
-                        ) {
-                            Text("Delete")
-                        }
-                    }
+                    Text("Delete")
                 }
             }
         }

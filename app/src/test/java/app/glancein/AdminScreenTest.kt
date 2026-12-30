@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import app.glancein.ui.admin.AdminScreen
 import com.glancein.kiosk.domain.admin.EnrollmentAngle
@@ -20,9 +21,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], application = Application::class)
+@Config(sdk = [35], qualifiers = "w411dp-h891dp", application = Application::class)
 class AdminScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
@@ -97,10 +99,11 @@ class AdminScreenTest {
                 },
             )
         }
-        composeRule.onNodeWithTag("input_employee_name").performTextReplacement("Aditya")
-        composeRule.onNodeWithTag("input_spoken_name").performTextReplacement("आदित्य")
+        composeRule.onNodeWithTag("input_employee_name").performScrollTo().performTextReplacement("Aditya")
+        composeRule.onNodeWithTag("input_spoken_name").performScrollTo().performTextReplacement("आदित्य")
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("btn_add_employee").assertIsEnabled().performClick()
+        composeRule.onNodeWithTag("btn_add_employee").performScrollTo().assertIsEnabled().performClick()
+        ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
         assertEquals("Aditya", enrolledName)
         assertEquals("आदित्य", enrolledSpoken)
