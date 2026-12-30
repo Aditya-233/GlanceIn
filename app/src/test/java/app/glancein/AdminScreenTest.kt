@@ -9,8 +9,10 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import app.glancein.ui.admin.AdminScreen
 import com.glancein.kiosk.domain.admin.EnrollmentAngle
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -71,5 +73,33 @@ class AdminScreenTest {
         }
         composeRule.onNodeWithTag("btn_cancel_enrollment").performClick()
         assertTrue(cancelled)
+    }
+
+    @Test
+    fun enrollmentPassesOptionalSpokenNameOverride() {
+        var enrolledName: String? = null
+        var enrolledSpoken: String? = "unset"
+        composeRule.setContent {
+            AdminScreen(
+                employees = emptyList(),
+                isPinVerified = true,
+                pinError = null,
+                enrollmentAngle = null,
+                enrollmentStatus = null,
+                onVerifyPin = {},
+                onStartEnrollment = {},
+                onDeleteEmployee = {},
+                onBackToKiosk = {},
+                onStartEnrollmentWithSpoken = { name, spoken ->
+                    enrolledName = name
+                    enrolledSpoken = spoken
+                },
+            )
+        }
+        composeRule.onNodeWithText("New Employee Name").performTextInput("Aditya")
+        composeRule.onNodeWithTag("input_spoken_name").performTextInput("आदित्य")
+        composeRule.onNodeWithText("Add Employee (5-Angle Scan)").performClick()
+        assertEquals("Aditya", enrolledName)
+        assertEquals("आदित्य", enrolledSpoken)
     }
 }

@@ -11,7 +11,6 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import java.io.File
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
 import kotlin.math.exp
@@ -21,6 +20,7 @@ import kotlin.math.sqrt
 
 class AudioFeedback(context: Context) {
     private var ttsReady = false
+    private var supportsHindiScript = false
     private var tts: TextToSpeech? = null
     private val applicationContext = context.applicationContext
     private val audioManager = applicationContext.getSystemService(AudioManager::class.java)
@@ -35,11 +35,36 @@ class AudioFeedback(context: Context) {
     private var mediaPlayer: MediaPlayer? = null
 
     init {
-        tts = TextToSpeech(applicationContext) { status ->
+        initializeTts(useGoogleEngine = true)
+    }
+
+    private fun initializeTts(useGoogleEngine: Boolean) {
+        val listener = TextToSpeech.OnInitListener { status ->
             if (status == TextToSpeech.SUCCESS) {
-                ttsReady = selectLanguage()
+                attachUtteranceListener()
+                val engine = tts
+                if (engine != null) {
+                    val result = TtsVoiceSelector.configureEngine(engine, DEFAULT_PITCH, DEFAULT_SPEECH_RATE)
+                    ttsReady = result.ready
+                    supportsHindiScript = result.supportsHindiScript
+                }
+            } else if (useGoogleEngine) {
+                Log.w(TAG, "Google TTS engine init failed (status=$status); falling back to default engine")
+                mainHandler.post {
+                    tts?.shutdown()
+                    initializeTts(useGoogleEngine = false)
+                }
             }
         }
+        tts = if (useGoogleEngine) {
+            TextToSpeech(applicationContext, listener, GOOGLE_TTS_ENGINE_PACKAGE)
+        } else {
+            TextToSpeech(applicationContext, listener)
+        }
+        attachUtteranceListener()
+    }
+
+    private fun attachUtteranceListener() {
         tts?.setOnUtteranceProgressListener(
             object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
@@ -66,55 +91,17 @@ class AudioFeedback(context: Context) {
         )
     }
 
-    // Prefer Indian English (en-IN): its phoneme rules pronounce Latin-spelled
-    // Odia/Hindi names (Aditya, Biswajit, Priyanka) with Indian vowels instead of
-    // Americanizing them. Falls back to en-US, then English, so speech never goes
-    // silent on a device without the en-IN voice data installed.
-    private fun selectLanguage(): Boolean {
-        val engine = tts ?: return false
-        val candidates = listOf(
-            Locale.forLanguageTag("en-IN"),
-            Locale.US,
-            Locale.ENGLISH,
-        )
-        val languageSet = candidates.any { locale ->
-            engine.isLanguageAvailable(locale) >= TextToSpeech.LANG_AVAILABLE &&
-                engine.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE
-        }
-        if (languageSet) {
-            selectPreferredMaleVoice(engine)
-        }
-        return languageSet
-    }
-
-    private fun selectPreferredMaleVoice(engine: TextToSpeech) {
-        val availableVoices = runCatching { engine.voices }.getOrNull().orEmpty()
-        val preferred = PREFERRED_MALE_VOICES.firstNotNullOfOrNull { name ->
-            availableVoices.firstOrNull { name == it.name }
-        }
-        if (preferred != null) {
-            engine.voice = preferred
-        }
-        // Override system tts_default_pitch (e.g. if user slider is high) so male voice stays natural.
-        engine.setPitch(DEFAULT_PITCH)
-        engine.setSpeechRate(DEFAULT_SPEECH_RATE)
-        if (Log.isLoggable(TAG, Log.INFO)) {
-            val enInVoices = availableVoices.filter { it.locale.language == "en" && it.locale.country == "IN" }
-            Log.i(TAG, "Available en-IN voices: ${enInVoices.map { it.name }}")
-            Log.i(TAG, "Selected TTS voice: ${preferred?.name ?: engine.voice?.name}")
-        }
-    }
-
-    fun speakConfirmation(text: String) {
+    fun speakConfirmation(text: String, fallbackText: String = text) {
         toneGenerator?.startTone(ToneGenerator.TONE_PROP_ACK, 150)
         if (!ttsReady) return
+        val spokenText = if (supportsHindiScript) text else fallbackText
         stopCurrentPlayback()
         maximizeMediaStreamVolume()
         val utteranceId = UTTERANCE_ID_PREFIX + utteranceCounter.incrementAndGet()
         val outputFile = File(applicationContext.cacheDir, utteranceId + WAV_EXTENSION)
         activeUtteranceId = utteranceId
         pendingUtteranceFile = outputFile
-        val result = tts?.synthesizeToFile(text, null, outputFile, utteranceId)
+        val result = tts?.synthesizeToFile(spokenText, null, outputFile, utteranceId)
         if (result != TextToSpeech.SUCCESS) {
             Log.w(TAG, "TTS synthesizeToFile failed result=$result")
             clearPendingUtterance()
@@ -352,6 +339,7 @@ class AudioFeedback(context: Context) {
 
     private companion object {
         const val TAG = "GlanceInAudio"
+        const val GOOGLE_TTS_ENGINE_PACKAGE = "com.google.android.tts"
         const val DEFAULT_PITCH = 1.0f
         const val DEFAULT_SPEECH_RATE = 1.0f
 
@@ -377,11 +365,5 @@ class AudioFeedback(context: Context) {
         const val WAV_PCM_FORMAT = 1
         const val WAV_BITS_PER_SAMPLE = 16
         const val BYTES_PER_SAMPLE = 2
-        val PREFERRED_MALE_VOICES = listOf(
-            "en-in-x-end-local",
-            "en-in-x-ene-local",
-            "en-in-x-end-network",
-            "en-in-x-ene-network",
-        )
     }
 }

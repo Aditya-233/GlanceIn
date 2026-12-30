@@ -41,6 +41,7 @@ import com.glancein.kiosk.domain.admin.EnrollmentStepResult
 import com.glancein.kiosk.domain.admin.QualityRejection
 import com.glancein.kiosk.domain.kiosk.AnalysisProfile
 import com.glancein.kiosk.domain.kiosk.CameraWatchdog
+import com.glancein.kiosk.domain.kiosk.HindiNameTransliterator
 import com.glancein.kiosk.domain.kiosk.KioskConfig
 import com.glancein.kiosk.domain.kiosk.KioskEffect
 import com.glancein.kiosk.domain.kiosk.KioskEvent
@@ -107,6 +108,7 @@ class MainActivity : ComponentActivity() {
     private var pinError by mutableStateOf<String?>(null)
     private var employees by mutableStateOf<List<Employee>>(emptyList())
     private var enrollingName by mutableStateOf<String?>(null)
+    private var enrollingSpokenName by mutableStateOf<String?>(null)
     private var enrollmentAngle by mutableStateOf<EnrollmentAngle?>(null)
     private var enrollmentStatus by mutableStateOf<String?>(null)
     private var analysisProfile by mutableStateOf(AnalysisProfile.NORMAL)
@@ -145,7 +147,7 @@ class MainActivity : ComponentActivity() {
                         enrollmentAngle = enrollmentAngle,
                         enrollmentStatus = enrollmentStatus,
                         onVerifyPin = ::verifyAdminPin,
-                        onStartEnrollment = ::startEnrollment,
+                        onStartEnrollment = { name -> startEnrollment(name, null) },
                         onDeleteEmployee = ::deleteEmployee,
                         onBackToKiosk = ::goBackToKiosk,
                         pendingSyncCount = pendingSyncCount,
@@ -157,6 +159,8 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         onCancelEnrollment = ::cancelEnrollment,
+                        onStartEnrollmentWithSpoken = ::startEnrollment,
+                        onPreviewVoice = ::previewEmployeeVoice,
                         cameraPreview = {
                             AndroidView(
                                 factory = ::createCameraPreviewView,
@@ -203,6 +207,7 @@ class MainActivity : ComponentActivity() {
         showAdmin = false
         pinVerified = false
         enrollingName = null
+        enrollingSpokenName = null
         enrollmentAngle = null
         enrollmentGate.reset()
     }
@@ -386,12 +391,16 @@ class MainActivity : ComponentActivity() {
                 enrollmentStatus = "Captured (${result.angle.ordinal + 1}/${EnrollmentAngle.entries.size})"
             }
             is EnrollmentStepResult.Completed -> {
-                enrollingName?.let { saveNewEmployee(it, result.embeddings) }
+                enrollingName?.let { saveNewEmployee(it, result.embeddings, enrollingSpokenName) }
             }
         }
     }
 
-    private fun saveNewEmployee(name: String, embeddings: List<FloatArray>) {
+    private fun saveNewEmployee(
+        name: String,
+        embeddings: List<FloatArray>,
+        spokenName: String?,
+    ) {
         lifecycleScope.launch {
             val id = UUID.randomUUID().toString()
             val flat = FloatArray(embeddings.size * embeddings.first().size)
@@ -410,6 +419,7 @@ class MainActivity : ComponentActivity() {
                     embeddingCount = embeddings.size,
                     modelVersion = container.embedder.modelVersion,
                     createdAtUtcMs = container.wallClock.nowMs(),
+                    spokenName = spokenName,
                 ),
             )
             employees = container.loadActiveEmployees()
@@ -417,6 +427,7 @@ class MainActivity : ComponentActivity() {
             livenessChecker.reset()
             container.faceMatcher.resetVotes()
             enrollingName = null
+            enrollingSpokenName = null
             enrollmentAngle = null
             enrollmentStatus = "Enrolled $name"
         }
@@ -452,7 +463,9 @@ class MainActivity : ComponentActivity() {
         )
         for (effect in transition.effects) {
             when (effect) {
-                is KioskEffect.Speak -> container.audioFeedback.speakConfirmation(effect.text)
+                is KioskEffect.Speak -> {
+                    container.audioFeedback.speakConfirmation(effect.text, effect.fallbackText)
+                }
                 is KioskEffect.EnqueuePunch -> {
                     lifecycleScope.launch {
                         container.database.outboxDao().enqueue(
@@ -500,15 +513,22 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun startEnrollment(name: String) {
+    private fun startEnrollment(name: String, spokenName: String? = null) {
         enrollingName = name
+        enrollingSpokenName = spokenName?.trim()?.takeIf { it.isNotEmpty() }
         enrollmentAngle = EnrollmentAngle.FRONT
         enrollmentStatus = "Look straight at camera"
         enrollmentGate.reset()
     }
 
+    private fun previewEmployeeVoice(name: String, spokenName: String?) {
+        val spoken = HindiNameTransliterator.resolveSpokenName(name, spokenName)
+        container.audioFeedback.speakConfirmation("$spoken, clocked in", "Clocked in, $name")
+    }
+
     private fun cancelEnrollment() {
         enrollingName = null
+        enrollingSpokenName = null
         enrollmentAngle = null
         enrollmentStatus = null
         enrollmentGate.reset()

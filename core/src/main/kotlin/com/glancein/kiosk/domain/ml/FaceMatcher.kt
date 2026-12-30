@@ -75,6 +75,7 @@ class FaceMatcher(
                 name = bestEmp.name,
                 score = bestScore,
                 marginOk = true,
+                spokenName = bestEmp.spokenName,
             )
         } else {
             MatchResult.Pending(trackingId = trackingId, hits = hits)

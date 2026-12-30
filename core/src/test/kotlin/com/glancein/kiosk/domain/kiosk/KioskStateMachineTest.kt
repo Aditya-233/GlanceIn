@@ -50,8 +50,25 @@ class KioskStateMachineTest {
         val t2 = sm.reduce(locked, KioskEvent.ButtonPressed(PunchType.IN, nowMs = 10_999L, wallMs = 19_999L))
         assertTrue(t2.state is KioskState.Confirmed)
         assertTrue(t2.effects.any { it is KioskEffect.EnqueuePunch })
-        assertTrue(t2.effects.any { it is KioskEffect.Speak })
+        val speak = t2.effects.filterIsInstance<KioskEffect.Speak>().single()
+        assertEquals("राहुल, clocked in", speak.text)
+        assertEquals("Clocked in, Rahul", speak.fallbackText)
         assertTrue(t2.effects.any { it is KioskEffect.PersistCooldown })
+    }
+
+    @Test
+    fun usesExplicitSpokenNameOverrideForSpeechEffect() {
+        val sm = newMachine()
+        val match = MatchResult.Match("e1", "Aditya", 0.92f, marginOk = true, spokenName = "आदित्य जी")
+        val locked = sm.reduce(
+            KioskState.Idle,
+            KioskEvent.FrameObserved(1, match, nowMs = 1_000L, wallMs = 10_000L),
+        ).state as KioskState.Locked
+
+        val t2 = sm.reduce(locked, KioskEvent.ButtonPressed(PunchType.IN, nowMs = 2_000L, wallMs = 11_000L))
+        val speak = t2.effects.filterIsInstance<KioskEffect.Speak>().single()
+        assertEquals("आदित्य जी, clocked in", speak.text)
+        assertEquals("Clocked in, Aditya", speak.fallbackText)
     }
 
     @Test

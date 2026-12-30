@@ -45,6 +45,7 @@ sealed interface KioskState {
         val deadlineMs: Long,
         val lastPunchType: PunchType? = null,
         val lastFaceSeenMs: Long = lockedAtMs,
+        val spokenName: String? = null,
     ) : KioskState
 
     data class Confirmed(
@@ -88,6 +89,7 @@ sealed interface KioskEvent {
 sealed interface KioskEffect {
     data class Speak(
         val text: String,
+        val fallbackText: String = text,
     ) : KioskEffect
 
     data class EnqueuePunch(
@@ -198,6 +200,7 @@ class KioskStateMachine(
                     deadlineMs = nowMs + config.lockWindowMs,
                     lastPunchType = lastPunch,
                     lastFaceSeenMs = nowMs,
+                    spokenName = match.spokenName,
                 ),
             )
         }
@@ -248,12 +251,17 @@ class KioskStateMachine(
         } catch (_: RuntimeException) {
             // Best-effort persistence; in-memory state still applies.
         }
-        val verb = if (event.type == PunchType.IN) "Clocked in" else "Clocked out"
+        val verb = if (event.type == PunchType.IN) "clocked in" else "clocked out"
+        val spokenTarget = HindiNameTransliterator.resolveSpokenName(state.name, state.spokenName)
+        val fallbackVerb = if (event.type == PunchType.IN) "Clocked in" else "Clocked out"
         return Transition(
             state = KioskState.Confirmed(state.employeeId, state.name, event.type, event.nowMs),
             effects = listOf(
                 KioskEffect.EnqueuePunch(punch),
-                KioskEffect.Speak("$verb, ${state.name}"),
+                KioskEffect.Speak(
+                    text = "$spokenTarget, $verb",
+                    fallbackText = "$fallbackVerb, ${state.name}",
+                ),
                 KioskEffect.PersistCooldown(state.employeeId, cooldownUntil),
             ),
         )

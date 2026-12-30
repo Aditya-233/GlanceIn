@@ -33,6 +33,7 @@ data class Employee(
     val embeddings: List<FloatArray>,
     val modelVersion: String = "mobilefacenet-v1",
     val isActive: Boolean = true,
+    val spokenName: String? = null,
 )
 
 data class FrameObservation(
@@ -87,6 +88,7 @@ sealed interface MatchResult {
         val name: String,
         val score: Float,
         val marginOk: Boolean = true,
+        val spokenName: String? = null,
     ) : MatchResult
 }
 

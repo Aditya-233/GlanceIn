@@ -53,6 +53,7 @@ class AppContainer(application: Application) {
             embeddings = vectors,
             modelVersion = entity.modelVersion,
             isActive = entity.isActive,
+            spokenName = entity.spokenName,
         )
     }.getOrNull()
     private companion object {

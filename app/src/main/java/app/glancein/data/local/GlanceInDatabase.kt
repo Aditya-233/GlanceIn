@@ -10,6 +10,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Entity(tableName = "employees")
 data class EmployeeEntity(
@@ -21,6 +23,7 @@ data class EmployeeEntity(
     val modelVersion: String,
     val isActive: Boolean = true,
     val createdAtUtcMs: Long,
+    val spokenName: String? = null,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
@@ -31,7 +34,8 @@ data class EmployeeEntity(
             encryptedEmbeddingsBlob.contentEquals(other.encryptedEmbeddingsBlob) &&
             embeddingCount == other.embeddingCount &&
             modelVersion == other.modelVersion &&
-            isActive == other.isActive
+            isActive == other.isActive &&
+            spokenName == other.spokenName
     }
 
     override fun hashCode(): Int {
@@ -86,7 +90,7 @@ interface OutboxDao {
 
 @Database(
     entities = [EmployeeEntity::class, OutboxPunchEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = false,
 )
 abstract class GlanceInDatabase : RoomDatabase() {
@@ -95,10 +99,16 @@ abstract class GlanceInDatabase : RoomDatabase() {
     abstract fun outboxDao(): OutboxDao
 
     companion object {
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE employees ADD COLUMN spokenName TEXT")
+            }
+        }
+
         fun create(context: Context): GlanceInDatabase = Room.databaseBuilder(
             context.applicationContext,
             GlanceInDatabase::class.java,
             "glancein.db",
-        ).build()
+        ).addMigrations(MIGRATION_1_2).build()
     }
 }

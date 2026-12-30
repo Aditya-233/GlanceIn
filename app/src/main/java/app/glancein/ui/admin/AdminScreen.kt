@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.glancein.kiosk.domain.admin.EnrollmentAngle
+import com.glancein.kiosk.domain.kiosk.HindiNameTransliterator
 import com.glancein.kiosk.domain.model.Employee
 
 private const val OVERLAY_ALPHA = 0.72f
@@ -74,6 +75,8 @@ fun AdminScreen(
     pendingSyncCount: Int = 0,
     onSyncNow: () -> Unit = {},
     onCancelEnrollment: () -> Unit = {},
+    onStartEnrollmentWithSpoken: ((String, String?) -> Unit)? = null,
+    onPreviewVoice: ((String, String?) -> Unit)? = null,
     cameraPreview: @Composable () -> Unit = {},
 ) {
     if (isPinVerified && enrollmentAngle != null) {
@@ -107,12 +110,20 @@ fun AdminScreen(
             AddEmployeeSection(
                 enrollmentAngle = enrollmentAngle,
                 enrollmentStatus = enrollmentStatus,
-                onStartEnrollment = onStartEnrollment,
+                onStartEnrollment = { name, spoken ->
+                    if (onStartEnrollmentWithSpoken != null) {
+                        onStartEnrollmentWithSpoken(name, spoken)
+                    } else {
+                        onStartEnrollment(name)
+                    }
+                },
+                onPreviewVoice = onPreviewVoice,
             )
             Spacer(modifier = Modifier.height(20.dp))
             EmployeeListSection(
                 employees = employees,
                 onDeleteEmployee = onDeleteEmployee,
+                onPreviewVoice = onPreviewVoice,
             )
         }
     }
@@ -122,6 +133,7 @@ fun AdminScreen(
 private fun EmployeeListSection(
     employees: List<Employee>,
     onDeleteEmployee: (String) -> Unit,
+    onPreviewVoice: ((String, String?) -> Unit)? = null,
 ) {
     Text(
         text = "Enrolled Employees (${employees.size})",
@@ -146,19 +158,35 @@ private fun EmployeeListSection(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        text = emp.name,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    OutlinedButton(
-                        onClick = { onDeleteEmployee(emp.id) },
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            contentColor = Color(0xFFF87171),
-                        ),
-                        border = BorderStroke(1.dp, Color(0xFFF87171).copy(alpha = 0.35f)),
-                    ) {
-                        Text("Delete")
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = emp.name,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Voice: ${HindiNameTransliterator.resolveSpokenName(emp.name, emp.spokenName)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (onPreviewVoice != null) {
+                            OutlinedButton(
+                                onClick = { onPreviewVoice(emp.name, emp.spokenName) },
+                            ) {
+                                Text("Test")
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { onDeleteEmployee(emp.id) },
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                contentColor = Color(0xFFF87171),
+                            ),
+                            border = BorderStroke(1.dp, Color(0xFFF87171).copy(alpha = 0.35f)),
+                        ) {
+                            Text("Delete")
+                        }
                     }
                 }
             }
@@ -234,11 +262,16 @@ private fun PinGateSection(pinError: String?, onVerifyPin: (String) -> Unit) {
 private fun AddEmployeeSection(
     enrollmentAngle: EnrollmentAngle?,
     enrollmentStatus: String?,
-    onStartEnrollment: (String) -> Unit,
+    onStartEnrollment: (String, String?) -> Unit,
+    onPreviewVoice: ((String, String?) -> Unit)? = null,
 ) {
     var name by remember { mutableStateOf("") }
+    var spokenName by remember { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val resolvedPreview = remember(name, spokenName) {
+        if (name.isNotBlank()) HindiNameTransliterator.resolveSpokenName(name, spokenName) else ""
+    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedTextField(
             value = name,
@@ -247,32 +280,68 @@ private fun AddEmployeeSection(
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
         )
-        Button(
-            onClick = {
-                if (name.isNotBlank()) {
-                    focusManager.clearFocus()
-                    keyboardController?.hide()
-                    onStartEnrollment(name.trim())
-                    name = ""
-                }
+        OutlinedTextField(
+            value = spokenName,
+            onValueChange = { spokenName = it },
+            label = { Text("Spoken Name (Optional Devanagari)") },
+            supportingText = if (resolvedPreview.isNotEmpty()) {
+                { Text("Voice preview: $resolvedPreview") }
+            } else {
+                null
             },
-            enabled = name.isNotBlank() && enrollmentAngle == null,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                if (enrollmentAngle != null) {
-                    "Capturing..."
-                } else {
-                    "Add Employee (5-Angle Scan)"
-                },
-            )
-        }
+            singleLine = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("input_spoken_name"),
+        )
+        AddEmployeeActions(
+            canEnroll = name.isNotBlank() && enrollmentAngle == null,
+            canTest = name.isNotBlank(),
+            isCapturing = enrollmentAngle != null,
+            onEnroll = {
+                focusManager.clearFocus()
+                keyboardController?.hide()
+                onStartEnrollment(name.trim(), spokenName.trim().takeIf { it.isNotEmpty() })
+                name = ""
+                spokenName = ""
+            },
+            onPreview = onPreviewVoice?.let { preview ->
+                { preview(name.trim(), spokenName.trim().takeIf { it.isNotEmpty() }) }
+            },
+        )
         if (enrollmentStatus != null) {
             Text(
                 text = enrollmentStatus,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
+        }
+    }
+}
+
+@Composable
+private fun AddEmployeeActions(
+    canEnroll: Boolean,
+    canTest: Boolean,
+    isCapturing: Boolean,
+    onEnroll: () -> Unit,
+    onPreview: (() -> Unit)?,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Button(
+            onClick = onEnroll,
+            enabled = canEnroll,
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(if (isCapturing) "Capturing..." else "Add Employee (5-Angle Scan)")
+        }
+        if (onPreview != null) {
+            OutlinedButton(onClick = onPreview, enabled = canTest) {
+                Text("Test")
+            }
         }
     }
 }
