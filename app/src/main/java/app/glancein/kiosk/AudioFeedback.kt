@@ -3,15 +3,12 @@ package app.glancein.kiosk
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioManager
-import android.media.MediaPlayer
 import android.media.ToneGenerator
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.util.Log
-import java.io.File
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.roundToInt
 
@@ -35,8 +32,6 @@ class AudioFeedback(context: Context) {
 
     @Volatile
     private var pendingRetriedFallback = false
-    private var pendingUtteranceFile: File? = null
-    private var mediaPlayer: MediaPlayer? = null
 
     init {
         initializeTts(useGoogleEngine = true)
@@ -48,6 +43,12 @@ class AudioFeedback(context: Context) {
                 attachUtteranceListener()
                 val engine = tts
                 if (engine != null) {
+                    engine.setAudioAttributes(
+                        AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build(),
+                    )
                     val result = TtsVoiceSelector.configureEngine(engine, DEFAULT_PITCH, DEFAULT_SPEECH_RATE)
                     ttsReady = result.ready
                     supportsHindiScript = result.supportsHindiScript
@@ -72,11 +73,16 @@ class AudioFeedback(context: Context) {
         tts?.setOnUtteranceProgressListener(
             object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {
-                    onSynthesisStarted(utteranceId)
+                    if (utteranceId == activeUtteranceId && Log.isLoggable(TAG, Log.INFO)) {
+                        Log.i(TAG, "TTS speech started $utteranceId")
+                    }
                 }
 
                 override fun onDone(utteranceId: String?) {
-                    onSynthesisDone(utteranceId)
+                    if (utteranceId == activeUtteranceId) {
+                        activeUtteranceId = null
+                        pendingFallbackText = null
+                    }
                 }
 
                 @Deprecated("Still abstract in the SDK; superseded by onError(String, int)")
@@ -89,7 +95,9 @@ class AudioFeedback(context: Context) {
                 }
 
                 override fun onStop(utteranceId: String?, interrupt: Boolean) {
-                    onSynthesisFailed(utteranceId)
+                    if (utteranceId == activeUtteranceId) {
+                        activeUtteranceId = null
+                    }
                 }
             },
         )
@@ -107,38 +115,19 @@ class AudioFeedback(context: Context) {
         val spokenText = if (supportsHindiScript) text else fallbackText
         pendingFallbackText = fallbackText
         pendingRetriedFallback = !supportsHindiScript
-        enqueueSynthesis(spokenText)
+        enqueueSpeak(spokenText)
     }
 
-    private fun enqueueSynthesis(spokenText: String) {
-        stopCurrentPlayback()
+    private fun enqueueSpeak(spokenText: String) {
         setComfortableSpeakerVolume()
         val utteranceId = UTTERANCE_ID_PREFIX + utteranceCounter.incrementAndGet()
-        val outputFile = File(applicationContext.cacheDir, utteranceId + WAV_EXTENSION)
         activeUtteranceId = utteranceId
-        pendingUtteranceFile = outputFile
-        val result = tts?.synthesizeToFile(spokenText, null, outputFile, utteranceId)
+        val result = tts?.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
         if (result != TextToSpeech.SUCCESS) {
-            Log.w(TAG, "TTS synthesizeToFile failed result=$result")
-            clearPendingUtterance()
-        }
-    }
-
-    internal fun onSynthesisStarted(utteranceId: String?) {
-        if (utteranceId != activeUtteranceId) return
-        if (Log.isLoggable(TAG, Log.INFO)) {
-            Log.i(TAG, "TTS synthesis started $utteranceId")
-        }
-    }
-
-    internal fun onSynthesisDone(utteranceId: String?) {
-        if (utteranceId != activeUtteranceId) return
-        val file = pendingUtteranceFile
-        if (file == null) {
+            Log.w(TAG, "TTS speak failed result=$result")
             activeUtteranceId = null
-            return
+            pendingFallbackText = null
         }
-        mainHandler.post { playNormalizedFile(file) }
     }
 
     internal fun onSynthesisFailed(utteranceId: String?) {
@@ -146,66 +135,24 @@ class AudioFeedback(context: Context) {
         val fallback = pendingFallbackText
         val engine = tts
         if (!pendingRetriedFallback && fallback != null && engine != null) {
-            Log.w(TAG, "TTS synthesis failed utterance=$utteranceId; retrying with en-IN fallback")
+            Log.w(TAG, "TTS speech failed utterance=$utteranceId; retrying with en-IN fallback")
             pendingRetriedFallback = true
             mainHandler.post {
                 val res = TtsVoiceSelector.configureEnglishFallback(engine, DEFAULT_PITCH, DEFAULT_SPEECH_RATE)
                 ttsReady = res.ready
                 supportsHindiScript = res.supportsHindiScript
                 if (ttsReady) {
-                    enqueueSynthesis(fallback)
+                    enqueueSpeak(fallback)
                 } else {
-                    clearPendingUtterance()
+                    activeUtteranceId = null
+                    pendingFallbackText = null
                 }
             }
             return
         }
-        Log.w(TAG, "TTS synthesis failed utterance=$utteranceId")
-        clearPendingUtterance()
-    }
-
-    private fun playNormalizedFile(file: File) {
-        val stats = runCatching { WavAudioNormalizer.normalizeInPlace(file) }.getOrNull()
-        if (stats == null) {
-            Log.w(TAG, "WAV normalization skipped; playing synthesized speech unmodified")
-        } else if (Log.isLoggable(TAG, Log.INFO)) {
-            Log.i(
-                TAG,
-                "TTS WAV normalized gain=${String.format(Locale.US, "%.2f", stats.gain)} " +
-                    "peakBefore=${stats.peakBefore} rmsBefore=${stats.rmsBefore} " +
-                    "peakAfter=${stats.peakAfter} rmsAfter=${stats.rmsAfter} " +
-                    "sampleRate=${stats.sampleRate} channels=${stats.channels}",
-            )
-        }
-        val player = MediaPlayer()
-        mediaPlayer = player
-        runCatching {
-            player.apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build(),
-                )
-                setDataSource(file.absolutePath)
-                setOnCompletionListener {
-                    releaseMediaPlayer()
-                    clearPendingUtterance()
-                }
-                setOnErrorListener { _, _, _ ->
-                    Log.w(TAG, "TTS playback failed")
-                    releaseMediaPlayer()
-                    clearPendingUtterance()
-                    true
-                }
-                prepare()
-                start()
-            }
-        }.onFailure { error ->
-            Log.w(TAG, "Failed to play synthesized speech", error)
-            releaseMediaPlayer()
-            clearPendingUtterance()
-        }
+        Log.w(TAG, "TTS speech failed utterance=$utteranceId")
+        activeUtteranceId = null
+        pendingFallbackText = null
     }
 
     private fun setComfortableSpeakerVolume() {
@@ -223,35 +170,14 @@ class AudioFeedback(context: Context) {
         }
     }
 
-    private fun stopCurrentPlayback() {
-        releaseMediaPlayer()
-        pendingUtteranceFile?.delete()
-        pendingUtteranceFile = null
-    }
-
-    private fun releaseMediaPlayer() {
-        val player = mediaPlayer ?: return
-        mediaPlayer = null
-        runCatching { player.release() }.onFailure { error ->
-            Log.w(TAG, "Failed to release media player", error)
-        }
-    }
-
-    private fun clearPendingUtterance() {
-        pendingUtteranceFile?.delete()
-        pendingUtteranceFile = null
-        activeUtteranceId = null
-        pendingFallbackText = null
-    }
-
     fun playErrorTone() {
         toneGenerator?.startTone(ToneGenerator.TONE_PROP_NACK, 200)
     }
 
     fun shutdown() {
         tts?.setOnUtteranceProgressListener(null)
-        stopCurrentPlayback()
         activeUtteranceId = null
+        pendingFallbackText = null
         tts?.stop()
         tts?.shutdown()
         toneGenerator?.release()
@@ -265,6 +191,5 @@ class AudioFeedback(context: Context) {
         const val TONE_VOLUME = 60
         const val MEDIA_VOLUME_RATIO = 0.85f
         const val UTTERANCE_ID_PREFIX = "glancein_tts_"
-        const val WAV_EXTENSION = ".wav"
     }
 }

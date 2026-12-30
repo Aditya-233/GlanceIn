@@ -4,6 +4,13 @@ import com.glancein.kiosk.domain.model.Employee
 import com.glancein.kiosk.domain.model.MatchResult
 import kotlin.math.sqrt
 
+interface FaceEmbedder {
+    val modelVersion: String
+    val embeddingDimension: Int
+
+    fun embed(alignedRgbTensor: FloatArray): FloatArray
+}
+
 class FaceMatcher(
     val threshold: Float = 0.75f,
     val margin: Float = 0.08f,

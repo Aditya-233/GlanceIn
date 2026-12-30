@@ -27,8 +27,8 @@ android {
         applicationId = "app.glancein"
         minSdk = 26
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.0.7"
+        versionCode = 9
+        versionName = "1.0.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -126,8 +126,6 @@ dependencies {
     ksp(libs.androidx.room.compiler)
 
     implementation(libs.androidx.datastore.preferences)
-    implementation(libs.androidx.datastore.tink)
-    implementation(libs.tink.android)
 
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.okhttp)

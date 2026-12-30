@@ -64,16 +64,6 @@
 -keep class * implements androidx.startup.Initializer {
     public <init>();
 }
-
-# SQLCipher for Android JNI layer
--keep,includedescriptorclasses class net.zetetic.database.** { *; }
--keep,includedescriptorclasses interface net.zetetic.database.** { *; }
-
-# Google Tink shaded protobuf reflection (Android Keystore + AEAD)
--keepclassmembers class * extends com.google.crypto.tink.shaded.protobuf.GeneratedMessageLite {
-    <fields>;
-    <methods>;
-}
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn javax.annotation.**
 -dontwarn org.bouncycastle.**

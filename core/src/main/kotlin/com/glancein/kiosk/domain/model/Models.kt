@@ -103,20 +103,6 @@ data class PunchRecord(
     val confidence: Float,
 )
 
-@Serializable
-data class HeartbeatPayload(
-    val schemaVersion: Int = 1,
-    val deviceId: String,
-    val appVersion: String,
-    val lastSeenUtcMs: Long,
-    val pendingCount: Int,
-    val batteryPct: Int,
-    val tempC: Float,
-    val freeStorageMb: Long,
-    val lastInferenceMs: Long,
-    val degradedReason: String? = null,
-)
-
 fun interface MonotonicClock {
     fun nowMs(): Long
 }
