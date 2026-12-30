@@ -203,43 +203,67 @@ object HindiNameTransliterator {
         return transliteratePhonetic(lower, word)
     }
 
+    private data class PhoneticStep(
+        val consumed: Int,
+        val text: String,
+        val endsWithConsonant: Boolean,
+    )
+
     private fun transliteratePhonetic(lower: String, original: String): String {
         val out = StringBuilder()
         var index = 0
         var afterConsonant = false
 
         while (index < lower.length) {
-            val vowelMatch = matchToken(lower, index, if (afterConsonant) VOWEL_MATRAS else VOWEL_INDEPENDENT)
-            if (vowelMatch != null) {
-                val (tokenLen, mapped) = vowelMatch
-                val isFinalShortA = afterConsonant &&
-                    tokenLen == 1 &&
-                    lower[index] == 'a' &&
-                    index + 1 == lower.length &&
-                    CONJUNCT_A_ENDINGS.none { lower.endsWith(it) }
-                out.append(if (isFinalShortA) "ा" else mapped)
-                index += tokenLen
-                afterConsonant = false
-                continue
-            }
-
-            val consMatch = matchToken(lower, index, CONSONANT_TOKENS)
-            if (consMatch != null) {
-                val (tokenLen, mapped) = consMatch
-                if (afterConsonant) {
-                    out.append(HALANT)
-                }
-                out.append(mapped)
-                index += tokenLen
-                afterConsonant = true
-                continue
-            }
-
-            out.append(original[index])
-            index += 1
-            afterConsonant = false
+            val step = nextPhoneticStep(lower, original, index, afterConsonant)
+            out.append(step.text)
+            index += step.consumed
+            afterConsonant = step.endsWithConsonant
         }
         return out.toString()
+    }
+
+    private fun nextPhoneticStep(
+        lower: String,
+        original: String,
+        index: Int,
+        afterConsonant: Boolean,
+    ): PhoneticStep {
+        val vowelTable = if (afterConsonant) VOWEL_MATRAS else VOWEL_INDEPENDENT
+        val vowelMatch = matchToken(lower, index, vowelTable)
+        val consMatch = if (vowelMatch == null) matchToken(lower, index, CONSONANT_TOKENS) else null
+        return when {
+            vowelMatch != null -> PhoneticStep(
+                consumed = vowelMatch.first,
+                text = resolveVowelText(lower, index, afterConsonant, vowelMatch),
+                endsWithConsonant = false,
+            )
+            consMatch != null -> PhoneticStep(
+                consumed = consMatch.first,
+                text = if (afterConsonant) "$HALANT${consMatch.second}" else consMatch.second,
+                endsWithConsonant = true,
+            )
+            else -> PhoneticStep(
+                consumed = 1,
+                text = original[index].toString(),
+                endsWithConsonant = false,
+            )
+        }
+    }
+
+    private fun resolveVowelText(
+        lower: String,
+        index: Int,
+        afterConsonant: Boolean,
+        vowelMatch: Pair<Int, String>,
+    ): String {
+        val (tokenLen, mapped) = vowelMatch
+        val isFinalShortA = afterConsonant &&
+            tokenLen == 1 &&
+            lower[index] == 'a' &&
+            index + 1 == lower.length &&
+            CONJUNCT_A_ENDINGS.none { lower.endsWith(it) }
+        return if (isFinalShortA) "ा" else mapped
     }
 
     private fun matchToken(

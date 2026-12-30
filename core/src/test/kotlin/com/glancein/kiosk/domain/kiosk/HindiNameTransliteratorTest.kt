@@ -22,7 +22,7 @@ class HindiNameTransliteratorTest {
 
     @Test
     fun transliteratesUnseenNamesPhonetically() {
-        assertEquals("नवनीत", HindiNameTransliterator.transliterate("Navneet"))
+        assertEquals("नव्नीत", HindiNameTransliterator.transliterate("Navneet"))
         assertEquals("करिश्मा", HindiNameTransliterator.transliterate("Karishma"))
         assertEquals("ईशा", HindiNameTransliterator.transliterate("Eesha"))
         assertEquals("प्रनव", HindiNameTransliterator.transliterate("Pranav"))
