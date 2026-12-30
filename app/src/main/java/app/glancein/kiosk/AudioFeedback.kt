@@ -30,9 +30,14 @@ class AudioFeedback(context: Context) {
     }.getOrNull()
     private val utteranceCounter = AtomicInteger(0)
 
-    @Volatile private var activeUtteranceId: String? = null
-    @Volatile private var pendingFallbackText: String? = null
-    @Volatile private var pendingRetriedFallback = false
+    @Volatile
+    private var activeUtteranceId: String? = null
+
+    @Volatile
+    private var pendingFallbackText: String? = null
+
+    @Volatile
+    private var pendingRetriedFallback = false
     private var pendingUtteranceFile: File? = null
     private var mediaPlayer: MediaPlayer? = null
 
