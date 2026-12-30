@@ -12,11 +12,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
-import kotlin.math.abs
-import kotlin.math.exp
-import kotlin.math.log10
-import kotlin.math.pow
-import kotlin.math.sqrt
+import kotlin.math.roundToInt
 
 class AudioFeedback(context: Context) {
     private var ttsReady = false
@@ -26,7 +22,7 @@ class AudioFeedback(context: Context) {
     private val audioManager = applicationContext.getSystemService(AudioManager::class.java)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val toneGenerator = runCatching {
-        ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85)
+        ToneGenerator(AudioManager.STREAM_NOTIFICATION, TONE_VOLUME)
     }.getOrNull()
     private val utteranceCounter = AtomicInteger(0)
 
@@ -115,7 +111,7 @@ class AudioFeedback(context: Context) {
 
     private fun enqueueSynthesis(spokenText: String) {
         stopCurrentPlayback()
-        maximizeMediaStreamVolume()
+        setComfortableSpeakerVolume()
         val utteranceId = UTTERANCE_ID_PREFIX + utteranceCounter.incrementAndGet()
         val outputFile = File(applicationContext.cacheDir, utteranceId + WAV_EXTENSION)
         activeUtteranceId = utteranceId
@@ -141,7 +137,7 @@ class AudioFeedback(context: Context) {
             activeUtteranceId = null
             return
         }
-        mainHandler.post { playBoostedFile(file) }
+        mainHandler.post { playNormalizedFile(file) }
     }
 
     internal fun onSynthesisFailed(utteranceId: String?) {
@@ -167,13 +163,10 @@ class AudioFeedback(context: Context) {
         clearPendingUtterance()
     }
 
-    // Synthesize to a WAV and amplify the PCM samples in-app before playback.
-    // This bypasses the device audio-HAL loudness effect, whose gain was
-    // observed to have no audible effect on TTS output on the kiosk phones.
-    private fun playBoostedFile(file: File) {
-        val boosted = runCatching { amplifyWavInPlace(file, VOICE_AMPLITUDE_GAIN) }.getOrDefault(false)
-        if (!boosted) {
-            Log.w(TAG, "WAV boost skipped; playing synthesized speech unamplified")
+    private fun playNormalizedFile(file: File) {
+        val normalized = runCatching { WavAudioNormalizer.normalizeInPlace(file) }.getOrDefault(false)
+        if (!normalized) {
+            Log.w(TAG, "WAV normalization skipped; playing synthesized speech unmodified")
         }
         val player = MediaPlayer()
         mediaPlayer = player
@@ -206,137 +199,18 @@ class AudioFeedback(context: Context) {
         }
     }
 
-    private data class WavInfo(
-        val audioFormat: Int,
-        val bitsPerSample: Int,
-        val sampleRate: Long,
-        val channels: Int,
-        val dataOffset: Int,
-        val dataSize: Int,
-    )
-
-    private fun amplifyWavInPlace(file: File, gain: Float): Boolean {
-        val bytes = file.readBytes()
-        val info = parseWav(bytes) ?: return false
-        if (info.audioFormat != WAV_PCM_FORMAT || info.bitsPerSample != WAV_BITS_PER_SAMPLE) return false
-        val boundedSize = minOf(info.dataSize, bytes.size - info.dataOffset)
-        if (boundedSize < BYTES_PER_SAMPLE) return false
-        var peakBefore = 0
-        var peakAfter = 0
-        var sumSquaresBefore = 0.0
-        var sumSquaresAfter = 0.0
-        var envelope = 0.0
-        val attackCoeff = exp(-1.0 / (COMPRESSOR_ATTACK_MS * info.sampleRate / 1000.0))
-        val releaseCoeff = exp(-1.0 / (COMPRESSOR_RELEASE_MS * info.sampleRate / 1000.0))
-        val limiterCeiling = LIMITER_CEILING * PCM_FULL_SCALE
-        val sampleCount = boundedSize / BYTES_PER_SAMPLE
-        for (index in 0 until sampleCount) {
-            val byteIndex = info.dataOffset + index * BYTES_PER_SAMPLE
-            val raw = bytes[byteIndex].toInt() and 0xFF or
-                (bytes[byteIndex + 1].toInt() and 0xFF shl 8)
-            val sample = if (raw >= 32768) raw - 65536 else raw
-            val absolute = abs(sample)
-            if (absolute > peakBefore) {
-                peakBefore = absolute
-            }
-            sumSquaresBefore += sample.toDouble() * sample.toDouble()
-            envelope = if (absolute > envelope) {
-                attackCoeff * envelope + (1.0 - attackCoeff) * absolute
-            } else {
-                releaseCoeff * envelope + (1.0 - releaseCoeff) * absolute
-            }
-            val envelopeDb = 20.0 * log10(maxOf(envelope / PCM_FULL_SCALE, MIN_ENVELOPE))
-            val compressed = sample * gain.toDouble() * 10.0.pow(-gainReductionDb(envelopeDb) / 20.0)
-            val limited = compressed.coerceIn(-limiterCeiling, limiterCeiling).toInt()
-            val absoluteAfter = abs(limited)
-            if (absoluteAfter > peakAfter) {
-                peakAfter = absoluteAfter
-            }
-            sumSquaresAfter += limited.toDouble() * limited.toDouble()
-            bytes[byteIndex] = (limited and 0xFF).toByte()
-            bytes[byteIndex + 1] = (limited shr 8 and 0xFF).toByte()
-        }
-        file.writeBytes(bytes)
-        if (Log.isLoggable(TAG, Log.INFO)) {
-            val rmsBefore = sqrt(sumSquaresBefore / sampleCount)
-            val rmsAfter = sqrt(sumSquaresAfter / sampleCount)
-            Log.i(
-                TAG,
-                "TTS WAV compressed makeupGain=$gain peakBefore=$peakBefore rmsBefore=${rmsBefore.toInt()} " +
-                    "peakAfter=$peakAfter rmsAfter=${rmsAfter.toInt()} sampleRate=${info.sampleRate} " +
-                    "channels=${info.channels}",
-            )
-        }
-        return true
-    }
-
-    private fun gainReductionDb(envelopeDb: Double): Double =
-        if (envelopeDb > COMPRESSOR_THRESHOLD_DB) {
-            (envelopeDb - COMPRESSOR_THRESHOLD_DB) * (1.0 - 1.0 / COMPRESSOR_RATIO)
-        } else {
-            0.0
-        }
-
-    private fun parseWav(bytes: ByteArray): WavInfo? {
-        if (bytes.size < WAV_MIN_HEADER_BYTES) return null
-        if (!hasAsciiAt(bytes, 0, "RIFF") || !hasAsciiAt(bytes, 8, "WAVE")) return null
-        var audioFormat = -1
-        var bitsPerSample = -1
-        var sampleRate = 0L
-        var channels = 0
-        var dataOffset = -1
-        var dataSize = 0
-        var offset = WAV_RIFF_HEADER_BYTES
-        while (offset + CHUNK_HEADER_BYTES <= bytes.size) {
-            val chunkId = String(bytes, offset, CHUNK_ID_BYTES, Charsets.US_ASCII)
-            val chunkSize = readUInt32Le(bytes, offset + 4)
-            if (chunkId == "fmt " && chunkSize >= FMT_MIN_BYTES) {
-                audioFormat = readUInt16Le(bytes, offset + 8)
-                channels = readUInt16Le(bytes, offset + 10)
-                sampleRate = readUInt32Le(bytes, offset + 12)
-                bitsPerSample = readUInt16Le(bytes, offset + 22)
-            }
-            if (chunkId == "data") {
-                dataOffset = offset + CHUNK_HEADER_BYTES
-                dataSize = chunkSize.toInt()
-                break
-            }
-            offset += CHUNK_HEADER_BYTES + chunkSize.toInt() + (chunkSize % 2).toInt()
-        }
-        return if (dataOffset >= 0) {
-            WavInfo(audioFormat, bitsPerSample, sampleRate, channels, dataOffset, dataSize)
-        } else {
-            null
-        }
-    }
-
-    private fun hasAsciiAt(bytes: ByteArray, offset: Int, expected: String): Boolean {
-        if (offset + expected.length > bytes.size) return false
-        for (index in expected.indices) {
-            if (bytes[offset + index] != expected[index].code.toByte()) return false
-        }
-        return true
-    }
-
-    private fun readUInt16Le(bytes: ByteArray, offset: Int): Int =
-        bytes[offset].toInt() and 0xFF or (bytes[offset + 1].toInt() and 0xFF shl 8)
-
-    private fun readUInt32Le(bytes: ByteArray, offset: Int): Long =
-        bytes[offset].toLong() and 0xFF or
-            (bytes[offset + 1].toLong() and 0xFF shl 8) or
-            (bytes[offset + 2].toLong() and 0xFF shl 16) or
-            (bytes[offset + 3].toLong() and 0xFF shl 24)
-
-    private fun maximizeMediaStreamVolume() {
+    private fun setComfortableSpeakerVolume() {
         val manager = audioManager ?: return
         runCatching {
+            val maxVol = manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            val targetVol = (maxVol * MEDIA_VOLUME_RATIO).roundToInt().coerceIn(1, maxVol)
             manager.setStreamVolume(
                 AudioManager.STREAM_MUSIC,
-                manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
+                targetVol,
                 AudioManager.FLAG_REMOVE_SOUND_AND_VIBRATE,
             )
         }.onFailure { error ->
-            Log.w(TAG, "Failed to set media stream volume to max", error)
+            Log.w(TAG, "Failed to set media stream volume", error)
         }
     }
 
@@ -377,30 +251,11 @@ class AudioFeedback(context: Context) {
     private companion object {
         const val TAG = "GlanceInAudio"
         const val GOOGLE_TTS_ENGINE_PACKAGE = "com.google.android.tts"
-        const val DEFAULT_PITCH = 1.0f
-        const val DEFAULT_SPEECH_RATE = 1.0f
-
-        // 10x makeup gain (+20 dB) applied after compression, before limiting.
-        const val VOICE_AMPLITUDE_GAIN = 10.0f
-
-        // Feed-forward compressor + limiter ceiling on the synthesized PCM:
-        // raises RMS loudness toward full scale without hard clipping peaks.
-        const val COMPRESSOR_THRESHOLD_DB = -20.0
-        const val COMPRESSOR_RATIO = 2.0
-        const val COMPRESSOR_ATTACK_MS = 10.0
-        const val COMPRESSOR_RELEASE_MS = 200.0
-        const val LIMITER_CEILING = 0.8913
-        const val PCM_FULL_SCALE = 32768.0
-        const val MIN_ENVELOPE = 0.000001
+        const val DEFAULT_PITCH = 0.96f
+        const val DEFAULT_SPEECH_RATE = 0.94f
+        const val TONE_VOLUME = 60
+        const val MEDIA_VOLUME_RATIO = 0.85f
         const val UTTERANCE_ID_PREFIX = "glancein_tts_"
         const val WAV_EXTENSION = ".wav"
-        const val WAV_MIN_HEADER_BYTES = 44
-        const val WAV_RIFF_HEADER_BYTES = 12
-        const val CHUNK_HEADER_BYTES = 8
-        const val CHUNK_ID_BYTES = 4
-        const val FMT_MIN_BYTES = 16
-        const val WAV_PCM_FORMAT = 1
-        const val WAV_BITS_PER_SAMPLE = 16
-        const val BYTES_PER_SAMPLE = 2
     }
 }

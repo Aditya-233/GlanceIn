@@ -72,11 +72,8 @@ fun AdminScreen(
     onDeleteEmployee: (String) -> Unit,
     onBackToKiosk: () -> Unit,
     modifier: Modifier = Modifier,
-    pendingSyncCount: Int = 0,
-    onSyncNow: () -> Unit = {},
     onCancelEnrollment: () -> Unit = {},
-    onStartEnrollmentWithSpoken: ((String, String?) -> Unit)? = null,
-    onPreviewVoice: ((String, String?) -> Unit)? = null,
+    onPreviewVoice: ((String) -> Unit)? = null,
     cameraPreview: @Composable () -> Unit = {},
 ) {
     if (isPinVerified && enrollmentAngle != null) {
@@ -103,18 +100,10 @@ fun AdminScreen(
             PinGateSection(pinError = pinError, onVerifyPin = onVerifyPin)
         } else {
             AdminDashboardList(
-                pendingSyncCount = pendingSyncCount,
-                onSyncNow = onSyncNow,
                 enrollmentAngle = enrollmentAngle,
                 enrollmentStatus = enrollmentStatus,
                 employees = employees,
-                onStartEnrollment = { name, spoken ->
-                    if (onStartEnrollmentWithSpoken != null) {
-                        onStartEnrollmentWithSpoken(name, spoken)
-                    } else {
-                        onStartEnrollment(name)
-                    }
-                },
+                onStartEnrollment = onStartEnrollment,
                 onPreviewVoice = onPreviewVoice,
                 onDeleteEmployee = onDeleteEmployee,
             )
@@ -124,13 +113,11 @@ fun AdminScreen(
 
 @Composable
 private fun AdminDashboardList(
-    pendingSyncCount: Int,
-    onSyncNow: () -> Unit,
     enrollmentAngle: EnrollmentAngle?,
     enrollmentStatus: String?,
     employees: List<Employee>,
-    onStartEnrollment: (String, String?) -> Unit,
-    onPreviewVoice: ((String, String?) -> Unit)?,
+    onStartEnrollment: (String) -> Unit,
+    onPreviewVoice: ((String) -> Unit)?,
     onDeleteEmployee: (String) -> Unit,
 ) {
     LazyColumn(
@@ -138,13 +125,6 @@ private fun AdminDashboardList(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            SyncSection(
-                pendingSyncCount = pendingSyncCount,
-                onSyncNow = onSyncNow,
-            )
-        }
-        item {
-            Spacer(modifier = Modifier.height(8.dp))
             AddEmployeeSection(
                 enrollmentAngle = enrollmentAngle,
                 enrollmentStatus = enrollmentStatus,
@@ -174,7 +154,7 @@ private fun AdminDashboardList(
 private fun EmployeeRowCard(
     emp: Employee,
     onDeleteEmployee: (String) -> Unit,
-    onPreviewVoice: ((String, String?) -> Unit)? = null,
+    onPreviewVoice: ((String) -> Unit)? = null,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -206,7 +186,7 @@ private fun EmployeeRowCard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onPreviewVoice != null) {
                     OutlinedButton(
-                        onClick = { onPreviewVoice(emp.name, emp.spokenName) },
+                        onClick = { onPreviewVoice(emp.name) },
                     ) {
                         Text("Test")
                     }
@@ -238,33 +218,10 @@ private fun AdminHeader(onBackToKiosk: () -> Unit) {
             color = MaterialTheme.colorScheme.onBackground,
         )
         OutlinedButton(onClick = onBackToKiosk) {
-            Text(text = "Back to Kiosk", maxLines = 1)
+            Text(text = "Back", maxLines = 1)
         }
     }
     Spacer(modifier = Modifier.height(16.dp))
-}
-
-@Composable
-private fun SyncSection(
-    pendingSyncCount: Int,
-    onSyncNow: () -> Unit,
-) {
-    // Texts set colors explicitly: Compose's default LocalContentColor is black.
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = "Sync",
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onBackground,
-        )
-        Text(
-            text = "Pending sync: $pendingSyncCount punch(es) queued on this device.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        OutlinedButton(onClick = onSyncNow) {
-            Text("Sync now")
-        }
-    }
 }
 
 @Composable
@@ -293,16 +250,12 @@ private fun PinGateSection(pinError: String?, onVerifyPin: (String) -> Unit) {
 private fun AddEmployeeSection(
     enrollmentAngle: EnrollmentAngle?,
     enrollmentStatus: String?,
-    onStartEnrollment: (String, String?) -> Unit,
-    onPreviewVoice: ((String, String?) -> Unit)? = null,
+    onStartEnrollment: (String) -> Unit,
+    onPreviewVoice: ((String) -> Unit)? = null,
 ) {
     var name by remember { mutableStateOf("") }
-    var spokenName by remember { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val resolvedPreview = remember(name, spokenName) {
-        if (name.isNotBlank()) HindiNameTransliterator.resolveSpokenName(name, spokenName) else ""
-    }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         OutlinedTextField(
             value = name,
@@ -313,20 +266,6 @@ private fun AddEmployeeSection(
                 .fillMaxWidth()
                 .testTag("input_employee_name"),
         )
-        OutlinedTextField(
-            value = spokenName,
-            onValueChange = { spokenName = it },
-            label = { Text("Spoken Name (Optional Devanagari)") },
-            supportingText = if (resolvedPreview.isNotEmpty()) {
-                { Text("Voice preview: $resolvedPreview") }
-            } else {
-                null
-            },
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("input_spoken_name"),
-        )
         AddEmployeeActions(
             canEnroll = name.isNotBlank() && enrollmentAngle == null,
             canTest = name.isNotBlank(),
@@ -334,13 +273,10 @@ private fun AddEmployeeSection(
             onEnroll = {
                 focusManager.clearFocus()
                 keyboardController?.hide()
-                onStartEnrollment(name.trim(), spokenName.trim().takeIf { it.isNotEmpty() })
+                onStartEnrollment(name.trim())
                 name = ""
-                spokenName = ""
             },
-            onPreview = onPreviewVoice?.let { preview ->
-                { preview(name.trim(), spokenName.trim().takeIf { it.isNotEmpty() }) }
-            },
+            onPreview = onPreviewVoice?.let { preview -> { preview(name.trim()) } },
         )
         if (enrollmentStatus != null) {
             Text(
@@ -371,7 +307,7 @@ private fun AddEmployeeActions(
                 .weight(1f)
                 .testTag("btn_add_employee"),
         ) {
-            Text(if (isCapturing) "Capturing..." else "Add Employee (5-Angle Scan)")
+            Text(if (isCapturing) "Capturing..." else "Scan Employee")
         }
         if (onPreview != null) {
             OutlinedButton(onClick = onPreview, enabled = canTest) {

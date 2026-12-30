@@ -101,14 +101,12 @@ class MainActivity : ComponentActivity() {
     private val analysisExecutor = Executors.newSingleThreadExecutor()
 
     private var kioskUi by mutableStateOf(KioskUiModel())
-    private var pendingSyncCount by mutableStateOf(0)
     private var isFrontCamera by mutableStateOf(true)
     private var showAdmin by mutableStateOf(false)
     private var pinVerified by mutableStateOf(false)
     private var pinError by mutableStateOf<String?>(null)
     private var employees by mutableStateOf<List<Employee>>(emptyList())
     private var enrollingName by mutableStateOf<String?>(null)
-    private var enrollingSpokenName by mutableStateOf<String?>(null)
     private var enrollmentAngle by mutableStateOf<EnrollmentAngle?>(null)
     private var enrollmentStatus by mutableStateOf<String?>(null)
     private var analysisProfile by mutableStateOf(AnalysisProfile.NORMAL)
@@ -147,19 +145,10 @@ class MainActivity : ComponentActivity() {
                         enrollmentAngle = enrollmentAngle,
                         enrollmentStatus = enrollmentStatus,
                         onVerifyPin = ::verifyAdminPin,
-                        onStartEnrollment = { name -> startEnrollment(name, null) },
+                        onStartEnrollment = ::startEnrollment,
                         onDeleteEmployee = ::deleteEmployee,
                         onBackToKiosk = ::goBackToKiosk,
-                        pendingSyncCount = pendingSyncCount,
-                        onSyncNow = {
-                            lifecycleScope.launch {
-                                container.syncRunner.flushOnce()
-                                SyncWorker.enqueueImmediateSync(applicationContext)
-                                pendingSyncCount = container.database.outboxDao().getPendingCount()
-                            }
-                        },
                         onCancelEnrollment = ::cancelEnrollment,
-                        onStartEnrollmentWithSpoken = ::startEnrollment,
                         onPreviewVoice = ::previewEmployeeVoice,
                         cameraPreview = {
                             AndroidView(
@@ -207,7 +196,6 @@ class MainActivity : ComponentActivity() {
         showAdmin = false
         pinVerified = false
         enrollingName = null
-        enrollingSpokenName = null
         enrollmentAngle = null
         enrollmentGate.reset()
     }
@@ -391,7 +379,7 @@ class MainActivity : ComponentActivity() {
                 enrollmentStatus = "Captured (${result.angle.ordinal + 1}/${EnrollmentAngle.entries.size})"
             }
             is EnrollmentStepResult.Completed -> {
-                enrollingName?.let { saveNewEmployee(it, result.embeddings, enrollingSpokenName) }
+                enrollingName?.let { saveNewEmployee(it, result.embeddings) }
             }
         }
     }
@@ -399,7 +387,6 @@ class MainActivity : ComponentActivity() {
     private fun saveNewEmployee(
         name: String,
         embeddings: List<FloatArray>,
-        spokenName: String?,
     ) {
         lifecycleScope.launch {
             val id = UUID.randomUUID().toString()
@@ -419,7 +406,6 @@ class MainActivity : ComponentActivity() {
                     embeddingCount = embeddings.size,
                     modelVersion = container.embedder.modelVersion,
                     createdAtUtcMs = container.wallClock.nowMs(),
-                    spokenName = spokenName,
                 ),
             )
             employees = container.loadActiveEmployees()
@@ -427,7 +413,6 @@ class MainActivity : ComponentActivity() {
             livenessChecker.reset()
             container.faceMatcher.resetVotes()
             enrollingName = null
-            enrollingSpokenName = null
             enrollmentAngle = null
             enrollmentStatus = "Enrolled $name"
         }
@@ -485,7 +470,6 @@ class MainActivity : ComponentActivity() {
                         // lands (or the device is offline), WorkManager runs the
                         // queued punch as soon as connectivity returns.
                         SyncWorker.enqueueImmediateSync(applicationContext)
-                        pendingSyncCount = container.database.outboxDao().getPendingCount()
                     }
                 }
                 is KioskEffect.PersistCooldown -> Unit
@@ -513,22 +497,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun startEnrollment(name: String, spokenName: String? = null) {
+    private fun startEnrollment(name: String) {
         enrollingName = name
-        enrollingSpokenName = spokenName?.trim()?.takeIf { it.isNotEmpty() }
         enrollmentAngle = EnrollmentAngle.FRONT
         enrollmentStatus = "Look straight at camera"
         enrollmentGate.reset()
     }
 
-    private fun previewEmployeeVoice(name: String, spokenName: String?) {
-        val spoken = HindiNameTransliterator.resolveSpokenName(name, spokenName)
+    private fun previewEmployeeVoice(name: String) {
+        val spoken = HindiNameTransliterator.resolveSpokenName(name)
         container.audioFeedback.speakConfirmation("$spoken, clocked in", "Clocked in, $name")
     }
 
     private fun cancelEnrollment() {
         enrollingName = null
-        enrollingSpokenName = null
         enrollmentAngle = null
         enrollmentStatus = null
         enrollmentGate.reset()
@@ -549,7 +531,6 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             container.syncRunner.flushOnce()
             SyncWorker.enqueueImmediateSync(applicationContext)
-            pendingSyncCount = container.database.outboxDao().getPendingCount()
         }
     }
 

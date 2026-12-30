@@ -79,9 +79,8 @@ class AdminScreenTest {
     }
 
     @Test
-    fun enrollmentPassesOptionalSpokenNameOverride() {
+    fun enrollmentPassesEnteredNameAndHidesSyncAndSpokenField() {
         var enrolledName: String? = null
-        var enrolledSpoken: String? = "unset"
         composeRule.setContent {
             AdminScreen(
                 employees = emptyList(),
@@ -90,22 +89,20 @@ class AdminScreenTest {
                 enrollmentAngle = null,
                 enrollmentStatus = null,
                 onVerifyPin = {},
-                onStartEnrollment = {},
+                onStartEnrollment = { name -> enrolledName = name },
                 onDeleteEmployee = {},
                 onBackToKiosk = {},
-                onStartEnrollmentWithSpoken = { name, spoken ->
-                    enrolledName = name
-                    enrolledSpoken = spoken
-                },
             )
         }
+        composeRule.onNodeWithText("Back").assertIsDisplayed()
+        composeRule.onNodeWithText("Sync now").assertDoesNotExist()
+        composeRule.onNodeWithTag("input_spoken_name").assertDoesNotExist()
         composeRule.onNodeWithTag("input_employee_name").performScrollTo().performTextReplacement("Aditya")
-        composeRule.onNodeWithTag("input_spoken_name").performScrollTo().performTextReplacement("आदित्य")
         composeRule.waitForIdle()
+        composeRule.onNodeWithText("Scan Employee").assertIsDisplayed()
         composeRule.onNodeWithTag("btn_add_employee").performScrollTo().assertIsEnabled().performClick()
         ShadowLooper.idleMainLooper()
         composeRule.waitForIdle()
         assertEquals("Aditya", enrolledName)
-        assertEquals("आदित्य", enrolledSpoken)
     }
 }
