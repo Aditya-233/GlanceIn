@@ -119,7 +119,7 @@ object FaceAligner {
                 val dy = y.toFloat() - m[5]
                 val srcX = (m[4] * dx - m[1] * dy) / det
                 val srcY = (-m[3] * dx + m[0] * dy) / det
-                if (srcX < 0f || srcX > maxX || srcY < 0f || srcY > maxY) {
+                if (srcX !in 0f..maxX || srcY !in 0f..maxY) {
                     output[outIdx++] = BLACK_NORMALIZED
                     output[outIdx++] = BLACK_NORMALIZED
                     output[outIdx++] = BLACK_NORMALIZED

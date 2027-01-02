@@ -85,30 +85,12 @@ fun KioskScreenContent(
         )
 
         // Camera facing toggle + aligned crop thumbnail: top-left mirror of the admin hotspot
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .statusBarsPadding()
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            CameraToggleButton(
-                isFrontCamera = isFrontCamera,
-                onToggleCamera = onToggleCamera,
-            )
-            ui.debugCropBitmap?.let { crop ->
-                Image(
-                    bitmap = crop.asImageBitmap(),
-                    contentDescription = "Aligned face crop",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(80.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                        .testTag("debug_crop_preview"),
-                )
-            }
-        }
+        TopLeftCameraControls(
+            isFrontCamera = isFrontCamera,
+            debugCropBitmap = ui.debugCropBitmap,
+            onToggleCamera = onToggleCamera,
+            modifier = Modifier.align(Alignment.TopStart),
+        )
 
         Column(
             modifier = Modifier
@@ -224,6 +206,38 @@ private fun AdminHotspot(
                 text = "•••",
                 color = Color(0xFFA1A1AA),
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun TopLeftCameraControls(
+    isFrontCamera: Boolean,
+    debugCropBitmap: Bitmap?,
+    onToggleCamera: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .statusBarsPadding()
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CameraToggleButton(
+            isFrontCamera = isFrontCamera,
+            onToggleCamera = onToggleCamera,
+        )
+        debugCropBitmap?.let { crop ->
+            Image(
+                bitmap = crop.asImageBitmap(),
+                contentDescription = "Aligned face crop",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(80.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                    .testTag("debug_crop_preview"),
             )
         }
     }
