@@ -100,25 +100,10 @@ fun KioskScreenContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                StatusPill(
-                    text = if (ui.modelMissing) {
-                        "Model missing: bundle intel0095_float32.tflite"
-                    } else {
-                        ui.statusHint
-                    },
-                    isHighlight = ui.state is KioskState.Locked || ui.state is KioskState.Confirmed,
-                    modifier = Modifier.pointerInput(Unit) {
-                        detectTapGestures(onLongPress = { onAdminLongPress() })
-                    },
-                )
-                ui.debugScoreText?.let { scoreText ->
-                    DebugScoreBanner(text = scoreText)
-                }
-            }
+            TopCenterStatusHeader(
+                ui = ui,
+                onAdminLongPress = onAdminLongPress,
+            )
 
             when (val state = ui.state) {
                 is KioskState.Locked -> {
@@ -262,6 +247,32 @@ private fun CameraToggleButton(
             style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
         )
+    }
+}
+
+@Composable
+private fun TopCenterStatusHeader(
+    ui: KioskUiModel,
+    onAdminLongPress: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        StatusPill(
+            text = if (ui.modelMissing) {
+                "Model missing: bundle intel0095_float32.tflite"
+            } else {
+                ui.statusHint
+            },
+            isHighlight = ui.state is KioskState.Locked || ui.state is KioskState.Confirmed,
+            modifier = Modifier.pointerInput(Unit) {
+                detectTapGestures(onLongPress = { onAdminLongPress() })
+            },
+        )
+        ui.debugScoreText?.let { scoreText ->
+            DebugScoreBanner(text = scoreText)
+        }
     }
 }
 
