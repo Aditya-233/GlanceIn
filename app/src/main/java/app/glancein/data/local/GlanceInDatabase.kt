@@ -16,7 +16,7 @@ data class EmployeeEntity(
     @PrimaryKey val id: String,
     val employeeCode: String,
     val name: String,
-    val embeddingsBlob: ByteArray,
+    val encryptedEmbeddingsBlob: ByteArray,
     val embeddingCount: Int,
     val modelVersion: String,
     val isActive: Boolean = true,
@@ -29,7 +29,7 @@ data class EmployeeEntity(
         return id == other.id &&
             employeeCode == other.employeeCode &&
             name == other.name &&
-            embeddingsBlob.contentEquals(other.embeddingsBlob) &&
+            encryptedEmbeddingsBlob.contentEquals(other.encryptedEmbeddingsBlob) &&
             embeddingCount == other.embeddingCount &&
             modelVersion == other.modelVersion &&
             isActive == other.isActive &&
@@ -38,7 +38,7 @@ data class EmployeeEntity(
 
     override fun hashCode(): Int {
         var result = id.hashCode()
-        result = 31 * result + embeddingsBlob.contentHashCode()
+        result = 31 * result + encryptedEmbeddingsBlob.contentHashCode()
         return result
     }
 }
@@ -88,7 +88,7 @@ interface OutboxDao {
 
 @Database(
     entities = [EmployeeEntity::class, OutboxPunchEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class GlanceInDatabase : RoomDatabase() {

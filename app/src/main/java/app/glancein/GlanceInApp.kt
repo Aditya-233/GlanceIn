@@ -1,6 +1,7 @@
 package app.glancein
 
 import android.app.Application
+import app.glancein.data.crypto.AndroidKeystoreCipher
 import app.glancein.data.local.DataStorePrefs
 import app.glancein.data.local.EmployeeEntity
 import app.glancein.data.local.GlanceInDatabase
@@ -21,6 +22,7 @@ class AppContainer(application: Application) {
     val wallClock = WallClock { java.time.Instant.now().toEpochMilli() }
     val database = GlanceInDatabase.create(application)
     val prefs = DataStorePrefs(application)
+    val cipher = AndroidKeystoreCipher()
     val pinHasher = PinHasher(monotonicClock)
     val embedder = LiteRtFaceEmbedder(application)
     val faceMatcher = FaceMatcher()
@@ -34,11 +36,12 @@ class AppContainer(application: Application) {
 
     suspend fun loadActiveEmployees(): List<Employee> =
         database.employeeDao().getActiveEmployees().mapNotNull { entity ->
-            decodeEmployee(entity)
+            decryptEmployee(entity)
         }
 
-    private fun decodeEmployee(entity: EmployeeEntity): Employee? = runCatching {
-        val allFloats = FloatArrayCodec.toFloatArray(entity.embeddingsBlob)
+    private fun decryptEmployee(entity: EmployeeEntity): Employee? = runCatching {
+        val plain = cipher.decrypt(entity.encryptedEmbeddingsBlob, entity.id.toByteArray())
+        val allFloats = FloatArrayCodec.toFloatArray(plain)
         val dim = if (entity.embeddingCount > 0) allFloats.size / entity.embeddingCount else 192
         val vectors = List(entity.embeddingCount) { idx ->
             allFloats.copyOfRange(idx * dim, (idx + 1) * dim)

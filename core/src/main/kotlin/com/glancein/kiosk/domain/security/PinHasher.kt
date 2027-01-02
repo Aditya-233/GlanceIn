@@ -1,8 +1,6 @@
 package com.glancein.kiosk.domain.security
 
 import com.glancein.kiosk.domain.model.MonotonicClock
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import java.security.MessageDigest
 import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
@@ -95,21 +93,5 @@ class PinHasher(
         const val ITERATIONS = 100_000
         const val KEY_BITS = 256
         const val SALT_BYTES = 16
-    }
-}
-
-object FloatArrayCodec {
-    fun toByteArray(floats: FloatArray): ByteArray {
-        val buffer = ByteBuffer.allocate(floats.size * Float.SIZE_BYTES).order(ByteOrder.LITTLE_ENDIAN)
-        for (value in floats) {
-            buffer.putFloat(value)
-        }
-        return buffer.array()
-    }
-
-    fun toFloatArray(bytes: ByteArray): FloatArray {
-        require(bytes.size % Float.SIZE_BYTES == 0) { "Invalid byte array length: ${bytes.size}" }
-        val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        return FloatArray(bytes.size / Float.SIZE_BYTES) { buffer.float }
     }
 }

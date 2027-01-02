@@ -42,6 +42,7 @@ data class KioskUiModel(
     val state: KioskState = KioskState.Idle,
     val statusHint: String = "Look at the camera",
     val modelMissing: Boolean = false,
+    val livenessProgress: Float = 0f,
 )
 
 @Composable
@@ -64,6 +65,7 @@ fun KioskScreenContent(
 
         FaceOvalOverlay(
             isMatch = ui.state is KioskState.Locked || ui.state is KioskState.Confirmed,
+            progress = ui.livenessProgress,
             modifier = Modifier.fillMaxSize(),
         )
 
@@ -127,6 +129,7 @@ fun KioskScreenContent(
 @Composable
 private fun FaceOvalOverlay(
     isMatch: Boolean,
+    progress: Float,
     modifier: Modifier = Modifier,
 ) {
     val ringColor = if (isMatch) Color(0xFF10B981) else Color.White.copy(alpha = 0.35f)
@@ -146,6 +149,18 @@ private fun FaceOvalOverlay(
             size = Size(ovalWidth, ovalHeight),
             style = Stroke(width = 5f),
         )
+        val clamped = progress.coerceIn(0f, 1f)
+        if (!isMatch && clamped > 0f) {
+            drawArc(
+                color = Color.White.copy(alpha = 0.9f),
+                startAngle = -90f,
+                sweepAngle = 360f * clamped,
+                useCenter = false,
+                topLeft = Offset(left, top),
+                size = Size(ovalWidth, ovalHeight),
+                style = Stroke(width = 8f),
+            )
+        }
     }
 }
 

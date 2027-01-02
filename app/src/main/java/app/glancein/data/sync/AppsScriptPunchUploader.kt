@@ -1,5 +1,6 @@
 package app.glancein.data.sync
 
+import com.glancein.kiosk.domain.model.HeartbeatPayload
 import com.glancein.kiosk.domain.model.PunchRecord
 import com.glancein.kiosk.domain.model.PunchType
 import com.glancein.kiosk.domain.sync.PunchUploader
@@ -26,6 +27,13 @@ private data class AppsScriptPunchDto(
     val deviceTimestampUtcMs: Long,
     val elapsedRealtimeMs: Long,
     val confidence: Float,
+)
+
+@Serializable
+private data class AppsScriptHeartbeatDto(
+    val action: String = "heartbeat",
+    val secret: String,
+    val payload: HeartbeatPayload,
 )
 
 @Serializable
@@ -57,6 +65,20 @@ class AppsScriptPunchUploader(
                 deviceTimestampUtcMs = punch.deviceTimestampUtcMs,
                 elapsedRealtimeMs = punch.elapsedRealtimeMs,
                 confidence = punch.confidence,
+            ),
+        )
+        return postJson(url, bodyJson)
+    }
+
+    override suspend fun sendHeartbeat(payload: HeartbeatPayload): UploadResult {
+        val url = webhookUrlProvider().trim()
+        if (url.isEmpty()) {
+            return UploadResult.RetryableFailure("Webhook URL not configured")
+        }
+        val bodyJson = json.encodeToString(
+            AppsScriptHeartbeatDto(
+                secret = secretProvider(),
+                payload = payload,
             ),
         )
         return postJson(url, bodyJson)

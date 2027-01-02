@@ -1,8 +1,13 @@
 package app.glancein
 
 import android.Manifest
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.os.BatteryManager
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -34,12 +39,19 @@ import com.glancein.kiosk.domain.admin.EnrollmentAngle
 import com.glancein.kiosk.domain.admin.EnrollmentQualityGate
 import com.glancein.kiosk.domain.admin.EnrollmentStepResult
 import com.glancein.kiosk.domain.admin.QualityRejection
+import com.glancein.kiosk.domain.kiosk.AnalysisProfile
+import com.glancein.kiosk.domain.kiosk.CameraWatchdog
 import com.glancein.kiosk.domain.kiosk.HindiNameTransliterator
 import com.glancein.kiosk.domain.kiosk.KioskConfig
 import com.glancein.kiosk.domain.kiosk.KioskEffect
 import com.glancein.kiosk.domain.kiosk.KioskEvent
 import com.glancein.kiosk.domain.kiosk.KioskState
 import com.glancein.kiosk.domain.kiosk.KioskStateMachine
+import com.glancein.kiosk.domain.kiosk.ThermalGuard
+import com.glancein.kiosk.domain.kiosk.ThermalReading
+import com.glancein.kiosk.domain.kiosk.WatchdogAction
+import com.glancein.kiosk.domain.ml.LivenessStatus
+import com.glancein.kiosk.domain.ml.PassiveLivenessChecker
 import com.glancein.kiosk.domain.model.Employee
 import com.glancein.kiosk.domain.model.FrameObservation
 import com.glancein.kiosk.domain.model.PunchType
@@ -82,6 +94,9 @@ class MainActivity : ComponentActivity() {
             cooldownStore = container.prefs,
         )
     }
+    private val livenessChecker = PassiveLivenessChecker()
+    private val thermalGuard = ThermalGuard()
+    private val cameraWatchdog = CameraWatchdog()
     private val enrollmentGate = EnrollmentQualityGate()
     private val analysisExecutor = Executors.newSingleThreadExecutor()
 
@@ -94,6 +109,7 @@ class MainActivity : ComponentActivity() {
     private var enrollingName by mutableStateOf<String?>(null)
     private var enrollmentAngle by mutableStateOf<EnrollmentAngle?>(null)
     private var enrollmentStatus by mutableStateOf<String?>(null)
+    private var analysisProfile by mutableStateOf(AnalysisProfile.NORMAL)
     private var suppressDetectionUntilMs: Long = 0L
     private var cameraProvider: ProcessCameraProvider? = null
     private var previewViewRef: PreviewView? = null
@@ -192,6 +208,17 @@ class MainActivity : ComponentActivity() {
                 val wall = container.wallClock.nowMs()
                 val transition = stateMachine.reduce(kioskUi.state, KioskEvent.Tick(now, wall))
                 applyTransition(transition)
+
+                val reading = readThermal(now)
+                analysisProfile = thermalGuard.evaluate(reading)
+                val action = cameraWatchdog.onTick(
+                    nowMs = now,
+                    isLocked = kioskUi.state is KioskState.Locked,
+                    isPaused = analysisProfile == AnalysisProfile.PAUSED,
+                )
+                if (action is WatchdogAction.Rebind) {
+                    bindCamera()
+                }
             }
         }
 
@@ -201,6 +228,18 @@ class MainActivity : ComponentActivity() {
                 container.syncRunner.flushOnce()
             }
         }
+    }
+
+    private fun readThermal(nowMs: Long): ThermalReading {
+        val batteryIntent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val tenthsC = batteryIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 300) ?: 300
+        val tempC = tenthsC / 10f
+        val status = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            getSystemService(PowerManager::class.java)?.currentThermalStatus
+        } else {
+            null
+        }
+        return ThermalReading(Build.VERSION.SDK_INT, status, tempC, nowMs)
     }
 
     private fun requestCameraIfNeeded() {
@@ -241,7 +280,9 @@ class MainActivity : ComponentActivity() {
                                     embedder = container.embedder,
                                     shouldRunEmbedder = {
                                         container.embedder.isModelAvailable &&
-                                            container.monotonicClock.nowMs() >= suppressDetectionUntilMs
+                                            analysisProfile != AnalysisProfile.PAUSED &&
+                                            container.monotonicClock.nowMs() >= suppressDetectionUntilMs &&
+                                            (showAdmin && enrollingName != null || livenessChecker.progress >= 0.5f)
                                     },
                                     onObservation = ::handleCameraObservation,
                                 ),
@@ -276,22 +317,36 @@ class MainActivity : ComponentActivity() {
 
     private fun handleCameraObservation(faceCount: Int, observation: FrameObservation?, inferenceMs: Long) {
         val now = container.monotonicClock.nowMs()
+        cameraWatchdog.onFrame(now)
         if (showAdmin && enrollingName != null) {
             handleEnrollmentFrame(faceCount, observation)
             return
         }
         if (now < suppressDetectionUntilMs) {
+            livenessChecker.reset()
             container.faceMatcher.resetVotes()
-            kioskUi = kioskUi.copy(statusHint = "Look at the camera")
+            kioskUi = kioskUi.copy(livenessProgress = 0f, statusHint = "Look at the camera")
             return
         }
-        val emb = observation?.embedding
-        if (faceCount == 0 || observation == null || emb == null) {
+        if (faceCount == 0 || observation == null) {
+            livenessChecker.reset()
             val t = stateMachine.reduce(kioskUi.state, KioskEvent.FaceLost(now))
             val suffix = if (inferenceMs > 0L) " ($inferenceMs ms)" else ""
+            kioskUi = kioskUi.copy(livenessProgress = 0f)
             applyTransition(t, "Look at the camera$suffix")
             return
         }
+        val liveness = livenessChecker.evaluate(observation)
+        val emb = observation.embedding
+        if (liveness !is LivenessStatus.LivePassed || emb == null) {
+            val hint = if (liveness is LivenessStatus.Rejected) liveness.reason else "Hold steady..."
+            kioskUi = kioskUi.copy(
+                statusHint = hint,
+                livenessProgress = livenessChecker.progress,
+            )
+            return
+        }
+        kioskUi = kioskUi.copy(livenessProgress = 1f)
         val match = container.faceMatcher.evaluate(
             trackingId = observation.trackingId,
             liveEmbedding = emb,
@@ -342,13 +397,13 @@ class MainActivity : ComponentActivity() {
                 vec.copyInto(flat, offset)
                 offset += vec.size
             }
-            val blob = FloatArrayCodec.toByteArray(flat)
+            val encrypted = container.cipher.encrypt(FloatArrayCodec.toByteArray(flat), id.toByteArray())
             container.database.employeeDao().upsert(
                 EmployeeEntity(
                     id = id,
                     employeeCode = id.take(8),
                     name = name,
-                    embeddingsBlob = blob,
+                    encryptedEmbeddingsBlob = encrypted,
                     embeddingCount = embeddings.size,
                     modelVersion = container.embedder.modelVersion,
                     createdAtUtcMs = container.wallClock.nowMs(),
@@ -356,6 +411,7 @@ class MainActivity : ComponentActivity() {
             )
             employees = container.loadActiveEmployees()
             suppressDetectionUntilMs = container.monotonicClock.nowMs() + POST_ENROLL_DETECTION_COOLDOWN_MS
+            livenessChecker.reset()
             container.faceMatcher.resetVotes()
             enrollingName = null
             enrollmentAngle = null
