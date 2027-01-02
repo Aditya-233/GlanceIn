@@ -24,7 +24,6 @@ import kotlin.math.abs
 class MlKitFaceAnalyzer(
     private val embedder: FaceEmbedder,
     private val shouldRunEmbedder: () -> Boolean,
-    private val onDebugSnapshot: ((FaceDebugSnapshot) -> Unit)? = null,
     private val onObservation: (faceCount: Int, observation: FrameObservation?, inferenceMs: Long) -> Unit,
 ) : ImageAnalysis.Analyzer {
     private val detector = FaceDetection.getClient(
@@ -92,7 +91,7 @@ class MlKitFaceAnalyzer(
             val aligned = FaceAligner.align(rgb, uprightBitmap.width, uprightBitmap.height, landmarks)
             val vec = embedder.embed(aligned)
             inferenceMs = SystemClock.elapsedRealtime() - t0
-            emitDebugSnapshot(aligned, vec, uprightBitmap, inputImage.rotationDegrees, landmarks)
+            logAlignedStats(aligned, vec, uprightBitmap, inputImage.rotationDegrees, landmarks)
             vec
         } else {
             null
@@ -116,41 +115,40 @@ class MlKitFaceAnalyzer(
         onObservation(faces.size, obs, inferenceMs)
     }
 
-    private fun emitDebugSnapshot(
+    private fun logAlignedStats(
         aligned: FloatArray,
         embedding: FloatArray,
         uprightBitmap: Bitmap,
         rotationDegrees: Int,
         landmarks: FaceLandmarks,
     ) {
-        val snapshot = FaceDebugFormatter.createSnapshot(aligned, embedding)
-        onDebugSnapshot?.invoke(snapshot)
         if (Log.isLoggable(TAG, Log.INFO)) {
+            val cropInfo = FaceDebugFormatter.formatAlignedSummary(aligned, embedding)
             Log.i(
                 TAG,
                 "rot=$rotationDegrees bmp=${uprightBitmap.width}x${uprightBitmap.height} " +
                     "L=(${landmarks.leftEye.x.toInt()},${landmarks.leftEye.y.toInt()}) " +
-                    "R=(${landmarks.rightEye.x.toInt()},${landmarks.rightEye.y.toInt()}) ${snapshot.cropSummary}",
+                    "R=(${landmarks.rightEye.x.toInt()},${landmarks.rightEye.y.toInt()}) $cropInfo",
             )
         }
     }
 
     private fun extractLandmarks(face: Face): FaceLandmarks? {
         val pts = listOf(
-            FaceLandmark.RIGHT_EYE,
             FaceLandmark.LEFT_EYE,
+            FaceLandmark.RIGHT_EYE,
             FaceLandmark.NOSE_BASE,
-            FaceLandmark.MOUTH_RIGHT,
             FaceLandmark.MOUTH_LEFT,
+            FaceLandmark.MOUTH_RIGHT,
         ).mapNotNull { face.getLandmark(it)?.position }
 
         return if (pts.size == LANDMARK_COUNT) {
-            mapSubjectLandmarksToImageOrder(
-                subjectRightEye = PointF2D(pts[0].x, pts[0].y),
-                subjectLeftEye = PointF2D(pts[1].x, pts[1].y),
+            orderLandmarksForImage(
+                eyeA = PointF2D(pts[0].x, pts[0].y),
+                eyeB = PointF2D(pts[1].x, pts[1].y),
                 noseBase = PointF2D(pts[2].x, pts[2].y),
-                subjectRightMouth = PointF2D(pts[3].x, pts[3].y),
-                subjectLeftMouth = PointF2D(pts[4].x, pts[4].y),
+                mouthA = PointF2D(pts[3].x, pts[3].y),
+                mouthB = PointF2D(pts[4].x, pts[4].y),
             )
         } else {
             null
@@ -188,18 +186,22 @@ class MlKitFaceAnalyzer(
         private const val ROTATION_90 = 90
         private const val ROTATION_270 = 270
 
-        fun mapSubjectLandmarksToImageOrder(
-            subjectRightEye: PointF2D,
-            subjectLeftEye: PointF2D,
+        fun orderLandmarksForImage(
+            eyeA: PointF2D,
+            eyeB: PointF2D,
             noseBase: PointF2D,
-            subjectRightMouth: PointF2D,
-            subjectLeftMouth: PointF2D,
-        ): FaceLandmarks = FaceLandmarks(
-            leftEye = subjectRightEye,
-            rightEye = subjectLeftEye,
-            noseTip = noseBase,
-            mouthLeft = subjectRightMouth,
-            mouthRight = subjectLeftMouth,
-        )
+            mouthA: PointF2D,
+            mouthB: PointF2D,
+        ): FaceLandmarks {
+            val (leftEye, rightEye) = if (eyeA.x <= eyeB.x) eyeA to eyeB else eyeB to eyeA
+            val (mouthLeft, mouthRight) = if (mouthA.x <= mouthB.x) mouthA to mouthB else mouthB to mouthA
+            return FaceLandmarks(
+                leftEye = leftEye,
+                rightEye = rightEye,
+                noseTip = noseBase,
+                mouthLeft = mouthLeft,
+                mouthRight = mouthRight,
+            )
+        }
     }
 }

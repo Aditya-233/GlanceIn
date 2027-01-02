@@ -31,7 +31,6 @@ import androidx.lifecycle.lifecycleScope
 import app.glancein.data.local.EmployeeEntity
 import app.glancein.data.local.OutboxPunchEntity
 import app.glancein.data.ml.FaceDebugFormatter
-import app.glancein.data.ml.FaceDebugSnapshot
 import app.glancein.data.ml.MlKitFaceAnalyzer
 import app.glancein.data.sync.SyncWorker
 import app.glancein.ui.admin.AdminScreen
@@ -103,7 +102,6 @@ class MainActivity : ComponentActivity() {
     private val analysisExecutor = Executors.newSingleThreadExecutor()
 
     private var kioskUi by mutableStateOf(KioskUiModel())
-    private var latestDebugSnapshot: FaceDebugSnapshot? = null
     private var isFrontCamera by mutableStateOf(true)
     private var showAdmin by mutableStateOf(false)
     private var pinVerified by mutableStateOf(false)
@@ -125,10 +123,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        kioskUi = kioskUi.copy(
-            modelMissing = !container.embedder.isModelAvailable,
-            debugScoreText = container.embedder.diagnosticSummary,
-        )
+        kioskUi = kioskUi.copy(modelMissing = !container.embedder.isModelAvailable)
         ensureDefaultPinAndLoadEmployees()
         startLoops()
 
@@ -290,7 +285,6 @@ class MainActivity : ComponentActivity() {
                                             container.monotonicClock.nowMs() >= suppressDetectionUntilMs &&
                                             (showAdmin && enrollingName != null || livenessChecker.progress >= 0.5f)
                                     },
-                                    onDebugSnapshot = { latestDebugSnapshot = it },
                                     onObservation = ::handleCameraObservation,
                                 ),
                             )
@@ -353,16 +347,8 @@ class MainActivity : ComponentActivity() {
             liveEmbedding = emb,
             employees = employees,
         )
-        val banner = FaceDebugFormatter.formatBanner(
-            evaluation = evaluation,
-            backendSummary = container.embedder.diagnosticSummary,
-            snapshot = latestDebugSnapshot,
-        )
-        kioskUi = kioskUi.copy(
-            livenessProgress = 1f,
-            debugScoreText = banner,
-            debugCropBitmap = latestDebugSnapshot?.alignedCropBitmap,
-        )
+        FaceDebugFormatter.logEvaluation(evaluation, container.embedder.diagnosticSummary, emb)
+        kioskUi = kioskUi.copy(livenessProgress = 1f)
         val t = stateMachine.reduce(
             kioskUi.state,
             KioskEvent.FrameObserved(observation.trackingId, evaluation.result, now, observation.wallMs),

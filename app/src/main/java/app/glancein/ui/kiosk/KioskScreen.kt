@@ -1,11 +1,8 @@
 package app.glancein.ui.kiosk
 
-import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,16 +25,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -50,8 +43,6 @@ data class KioskUiModel(
     val statusHint: String = "Look at the camera",
     val modelMissing: Boolean = false,
     val livenessProgress: Float = 0f,
-    val debugScoreText: String? = null,
-    val debugCropBitmap: Bitmap? = null,
 )
 
 @Composable
@@ -84,10 +75,9 @@ fun KioskScreenContent(
             modifier = Modifier.align(Alignment.TopEnd),
         )
 
-        // Camera facing toggle + aligned crop thumbnail: top-left mirror of the admin hotspot
-        TopLeftCameraControls(
+        // Camera facing toggle: top-left mirror of the admin hotspot
+        CameraToggleButton(
             isFrontCamera = isFrontCamera,
-            debugCropBitmap = ui.debugCropBitmap,
             onToggleCamera = onToggleCamera,
             modifier = Modifier.align(Alignment.TopStart),
         )
@@ -100,9 +90,16 @@ fun KioskScreenContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            TopCenterStatusHeader(
-                ui = ui,
-                onAdminLongPress = onAdminLongPress,
+            StatusPill(
+                text = if (ui.modelMissing) {
+                    "Model missing: bundle intel0095_float32.tflite"
+                } else {
+                    ui.statusHint
+                },
+                isHighlight = ui.state is KioskState.Locked || ui.state is KioskState.Confirmed,
+                modifier = Modifier.pointerInput(Unit) {
+                    detectTapGestures(onLongPress = { onAdminLongPress() })
+                },
             )
 
             when (val state = ui.state) {
@@ -197,38 +194,6 @@ private fun AdminHotspot(
 }
 
 @Composable
-private fun TopLeftCameraControls(
-    isFrontCamera: Boolean,
-    debugCropBitmap: Bitmap?,
-    onToggleCamera: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .statusBarsPadding()
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        CameraToggleButton(
-            isFrontCamera = isFrontCamera,
-            onToggleCamera = onToggleCamera,
-        )
-        debugCropBitmap?.let { crop ->
-            Image(
-                bitmap = crop.asImageBitmap(),
-                contentDescription = "Aligned face crop",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(80.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                    .testTag("debug_crop_preview"),
-            )
-        }
-    }
-}
-
-@Composable
 private fun CameraToggleButton(
     isFrontCamera: Boolean,
     onToggleCamera: () -> Unit,
@@ -239,57 +204,16 @@ private fun CameraToggleButton(
         shape = RoundedCornerShape(50),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
         color = Color(0xFF0A0A0B).copy(alpha = 0.7f),
-        modifier = modifier.testTag("btn_toggle_camera"),
+        modifier = modifier
+            .statusBarsPadding()
+            .padding(12.dp)
+            .testTag("btn_toggle_camera"),
     ) {
         Text(
             text = if (isFrontCamera) "Front" else "Back",
             color = Color(0xFFE4E4E7),
             style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-        )
-    }
-}
-
-@Composable
-private fun TopCenterStatusHeader(
-    ui: KioskUiModel,
-    onAdminLongPress: () -> Unit,
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        StatusPill(
-            text = if (ui.modelMissing) {
-                "Model missing: bundle intel0095_float32.tflite"
-            } else {
-                ui.statusHint
-            },
-            isHighlight = ui.state is KioskState.Locked || ui.state is KioskState.Confirmed,
-            modifier = Modifier.pointerInput(Unit) {
-                detectTapGestures(onLongPress = { onAdminLongPress() })
-            },
-        )
-        ui.debugScoreText?.let { scoreText ->
-            DebugScoreBanner(text = scoreText)
-        }
-    }
-}
-
-@Composable
-private fun DebugScoreBanner(text: String) {
-    Surface(
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-        color = Color(0xFF0A0A0B).copy(alpha = 0.78f),
-        modifier = Modifier.testTag("debug_score_banner"),
-    ) {
-        Text(
-            text = text,
-            color = Color(0xFFE4E4E7),
-            fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
         )
     }
 }
