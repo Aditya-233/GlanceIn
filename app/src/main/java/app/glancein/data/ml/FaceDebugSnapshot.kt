@@ -86,7 +86,8 @@ object FaceDebugFormatter {
             MatchResult.NoMatch -> "NO"
         }
         val normStr = snapshot?.let { String.format(Locale.US, "||v||=%.2f", it.embeddingNorm) }.orEmpty()
-        val banner = "[$status] 1st=$bestStr 2nd=$secondStr db=${evaluation.activeEmployeeCount} $normStr\n$backendSummary"
+        val banner = "[$status] 1st=$bestStr 2nd=$secondStr " +
+            "db=${evaluation.activeEmployeeCount} $normStr\n$backendSummary"
         if (Log.isLoggable(TAG, Log.INFO)) {
             Log.i(TAG, banner.replace('\n', ' '))
         }
