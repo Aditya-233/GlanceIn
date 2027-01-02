@@ -14,28 +14,29 @@ object FaceDebugFormatter {
         backendSummary: String,
         embedding: FloatArray,
     ) {
-        if (!Log.isLoggable(TAG, Log.INFO)) return
-        val bestStr = if (evaluation.bestName != null && evaluation.bestScore.isFinite()) {
-            String.format(Locale.US, "%s:%.3f", evaluation.bestName, evaluation.bestScore)
-        } else {
-            "none"
+        if (Log.isLoggable(TAG, Log.INFO)) {
+            val bestStr = if (evaluation.bestName != null && evaluation.bestScore.isFinite()) {
+                String.format(Locale.US, "%s:%.3f", evaluation.bestName, evaluation.bestScore)
+            } else {
+                "none"
+            }
+            val secondStr = if (evaluation.secondName != null && evaluation.secondScore.isFinite()) {
+                String.format(Locale.US, "%s:%.3f", evaluation.secondName, evaluation.secondScore)
+            } else {
+                "-"
+            }
+            val status = when (val res = evaluation.result) {
+                is MatchResult.Match -> "MATCH"
+                is MatchResult.Pending -> "PEND(${res.hits})"
+                is MatchResult.Ambiguous -> "AMBIG"
+                MatchResult.NoMatch -> "NO"
+            }
+            Log.i(
+                TAG,
+                "[$status] 1st=$bestStr 2nd=$secondStr db=${evaluation.activeEmployeeCount} " +
+                    "dim=${embedding.size} $backendSummary",
+            )
         }
-        val secondStr = if (evaluation.secondName != null && evaluation.secondScore.isFinite()) {
-            String.format(Locale.US, "%s:%.3f", evaluation.secondName, evaluation.secondScore)
-        } else {
-            "-"
-        }
-        val status = when (val res = evaluation.result) {
-            is MatchResult.Match -> "MATCH"
-            is MatchResult.Pending -> "PEND(${res.hits})"
-            is MatchResult.Ambiguous -> "AMBIG"
-            MatchResult.NoMatch -> "NO"
-        }
-        Log.i(
-            TAG,
-            "[$status] 1st=$bestStr 2nd=$secondStr db=${evaluation.activeEmployeeCount} " +
-                "dim=${embedding.size} $backendSummary",
-        )
     }
 
     fun formatAlignedSummary(
