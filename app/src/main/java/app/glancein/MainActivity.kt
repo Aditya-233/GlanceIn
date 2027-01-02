@@ -8,7 +8,6 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
-import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -359,9 +358,6 @@ class MainActivity : ComponentActivity() {
             backendSummary = container.embedder.diagnosticSummary,
             snapshot = latestDebugSnapshot,
         )
-        if (Log.isLoggable("GlanceInFace", Log.INFO)) {
-            Log.i("GlanceInFace", banner.replace('\n', ' '))
-        }
         kioskUi = kioskUi.copy(
             livenessProgress = 1f,
             debugScoreText = banner,

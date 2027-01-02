@@ -2,6 +2,7 @@ package app.glancein.data.ml
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.util.Log
 import com.glancein.kiosk.domain.ml.FaceAligner
 import com.glancein.kiosk.domain.ml.MatchEvaluation
 import com.glancein.kiosk.domain.model.MatchResult
@@ -16,6 +17,7 @@ data class FaceDebugSnapshot(
 )
 
 object FaceDebugFormatter {
+    private const val TAG = "GlanceInFace"
     private const val NORM_CENTER = 127.5f
     private const val NORM_SCALE = 128.0f
     private const val CHANNELS = 3
@@ -84,6 +86,10 @@ object FaceDebugFormatter {
             MatchResult.NoMatch -> "NO"
         }
         val normStr = snapshot?.let { String.format(Locale.US, "||v||=%.2f", it.embeddingNorm) }.orEmpty()
-        return "[$status] 1st=$bestStr 2nd=$secondStr db=${evaluation.activeEmployeeCount} $normStr\n$backendSummary"
+        val banner = "[$status] 1st=$bestStr 2nd=$secondStr db=${evaluation.activeEmployeeCount} $normStr\n$backendSummary"
+        if (Log.isLoggable(TAG, Log.INFO)) {
+            Log.i(TAG, banner.replace('\n', ' '))
+        }
+        return banner
     }
 }
