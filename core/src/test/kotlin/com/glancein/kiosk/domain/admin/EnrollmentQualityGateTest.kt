@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class EnrollmentQualityGateTest {
-    private fun vec(idx: Int = 0) = FloatArray(192) { if (it == idx) 1f else 0f }
+    private fun vec(idx: Int = 0) = FloatArray(256) { if (it == idx) 1f else 0f }
 
     private fun obs(
         yaw: Float = 0f,

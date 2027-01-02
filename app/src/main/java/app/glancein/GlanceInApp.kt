@@ -42,7 +42,7 @@ class AppContainer(application: Application) {
     private fun decryptEmployee(entity: EmployeeEntity): Employee? = runCatching {
         val plain = cipher.decrypt(entity.encryptedEmbeddingsBlob, entity.id.toByteArray())
         val allFloats = FloatArrayCodec.toFloatArray(plain)
-        val dim = if (entity.embeddingCount > 0) allFloats.size / entity.embeddingCount else 192
+        val dim = if (entity.embeddingCount > 0) allFloats.size / entity.embeddingCount else 256
         val vectors = List(entity.embeddingCount) { idx ->
             allFloats.copyOfRange(idx * dim, (idx + 1) * dim)
         }

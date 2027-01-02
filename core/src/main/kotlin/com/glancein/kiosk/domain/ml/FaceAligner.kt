@@ -5,17 +5,18 @@ import com.glancein.kiosk.domain.model.PointF2D
 import kotlin.math.roundToInt
 
 object FaceAligner {
-    const val OUTPUT_SIZE = 112
+    const val OUTPUT_SIZE = 128
     const val CHANNELS = 3
     private const val NORM_CENTER = 127.5f
     private const val NORM_SCALE = 128.0f
 
+    // Canonical 5-point landmarks from Intel OpenVINO face-reidentification-retail-0095 (128x128).
     private val referencePoints = listOf(
-        PointF2D(38.2946f, 51.6963f),
-        PointF2D(73.5318f, 51.5014f),
-        PointF2D(56.0252f, 71.7366f),
-        PointF2D(41.5493f, 92.3655f),
-        PointF2D(70.7299f, 92.2041f),
+        PointF2D(0.31556875f * OUTPUT_SIZE, 0.4615741f * OUTPUT_SIZE),
+        PointF2D(0.6826229f * OUTPUT_SIZE, 0.4615741f * OUTPUT_SIZE),
+        PointF2D(0.5002625f * OUTPUT_SIZE, 0.64050536f * OUTPUT_SIZE),
+        PointF2D(0.34947188f * OUTPUT_SIZE, 0.82469196f * OUTPUT_SIZE),
+        PointF2D(0.6534365f * OUTPUT_SIZE, 0.82469196f * OUTPUT_SIZE),
     )
 
     /**

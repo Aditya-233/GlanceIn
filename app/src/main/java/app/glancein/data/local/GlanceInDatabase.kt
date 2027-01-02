@@ -88,7 +88,7 @@ interface OutboxDao {
 
 @Database(
     entities = [EmployeeEntity::class, OutboxPunchEntity::class],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class GlanceInDatabase : RoomDatabase() {

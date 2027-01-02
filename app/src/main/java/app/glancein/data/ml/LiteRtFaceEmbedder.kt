@@ -8,8 +8,8 @@ import java.io.File
 
 class LiteRtFaceEmbedder(
     private val context: Context,
-    override val modelVersion: String = "mobilefacenet-v1",
-    override val embeddingDimension: Int = 192,
+    override val modelVersion: String = "intel0095-v1",
+    override val embeddingDimension: Int = 256,
 ) : FaceEmbedder {
     private val compiledModel: CompiledModel? by lazy { loadModel() }
 
@@ -53,6 +53,6 @@ class LiteRtFaceEmbedder(
     }
 
     private companion object {
-        const val MODEL_FILE_NAME = "mobilefacenet.tflite"
+        const val MODEL_FILE_NAME = "intel0095_float32.tflite"
     }
 }

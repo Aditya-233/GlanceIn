@@ -31,7 +31,7 @@ data class Employee(
     val employeeCode: String,
     val name: String,
     val embeddings: List<FloatArray>,
-    val modelVersion: String = "mobilefacenet-v1",
+    val modelVersion: String = "intel0095-v1",
     val isActive: Boolean = true,
     val spokenName: String? = null,
 )

@@ -92,7 +92,7 @@ fun KioskScreenContent(
         ) {
             StatusPill(
                 text = if (ui.modelMissing) {
-                    "Model missing: bundle mobilefacenet.tflite"
+                    "Model missing: bundle intel0095_float32.tflite"
                 } else {
                     ui.statusHint
                 },
