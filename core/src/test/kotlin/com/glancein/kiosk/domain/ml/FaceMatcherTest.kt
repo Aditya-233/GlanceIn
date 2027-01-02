@@ -17,7 +17,7 @@ class FaceMatcherTest {
     @Test
     fun identicalAndOrthogonalVectors() {
         val matcher = FaceMatcher()
-        assertEquals(0.38f, matcher.threshold)
+        assertEquals(0.65f, matcher.threshold)
         val v1 = unitVec(0)
         val v2 = unitVec(1)
         assertEquals(1.0f, matcher.cosineSimilarity(v1, v1), 1e-5f)

@@ -51,7 +51,7 @@ sealed interface EnrollmentStepResult {
 
 class EnrollmentQualityGate(
     private val angleTimeoutMs: Long = 15_000L,
-    private val duplicateThreshold: Float = 0.42f,
+    private val duplicateThreshold: Float = 0.65f,
     private val samePersonFloor: Float = 0.22f,
 ) {
     private val matcher = FaceMatcher(threshold = duplicateThreshold, hitsRequired = 1, hitWindow = 1)

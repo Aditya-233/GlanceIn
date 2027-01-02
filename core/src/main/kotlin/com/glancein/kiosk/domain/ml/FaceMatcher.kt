@@ -22,7 +22,7 @@ private data class TopTwoMatches(
 )
 
 class FaceMatcher(
-    val threshold: Float = 0.38f,
+    val threshold: Float = 0.65f,
     val margin: Float = 0.08f,
     val hitsRequired: Int = 3,
     val hitWindow: Int = 5,
