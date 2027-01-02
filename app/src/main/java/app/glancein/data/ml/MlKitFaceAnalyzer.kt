@@ -125,12 +125,14 @@ class MlKitFaceAnalyzer(
     ) {
         val snapshot = FaceDebugFormatter.createSnapshot(aligned, embedding)
         onDebugSnapshot?.invoke(snapshot)
-        Log.i(
-            TAG,
-            "rot=$rotationDegrees bmp=${uprightBitmap.width}x${uprightBitmap.height} " +
-                "L=(${landmarks.leftEye.x.toInt()},${landmarks.leftEye.y.toInt()}) " +
-                "R=(${landmarks.rightEye.x.toInt()},${landmarks.rightEye.y.toInt()}) ${snapshot.cropSummary}",
-        )
+        if (Log.isLoggable(TAG, Log.INFO)) {
+            Log.i(
+                TAG,
+                "rot=$rotationDegrees bmp=${uprightBitmap.width}x${uprightBitmap.height} " +
+                    "L=(${landmarks.leftEye.x.toInt()},${landmarks.leftEye.y.toInt()}) " +
+                    "R=(${landmarks.rightEye.x.toInt()},${landmarks.rightEye.y.toInt()}) ${snapshot.cropSummary}",
+            )
+        }
     }
 
     private fun extractLandmarks(face: Face): FaceLandmarks? {

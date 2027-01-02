@@ -359,7 +359,9 @@ class MainActivity : ComponentActivity() {
             backendSummary = container.embedder.diagnosticSummary,
             snapshot = latestDebugSnapshot,
         )
-        Log.i("GlanceInFace", banner.replace('\n', ' '))
+        if (Log.isLoggable("GlanceInFace", Log.INFO)) {
+            Log.i("GlanceInFace", banner.replace('\n', ' '))
+        }
         kioskUi = kioskUi.copy(
             livenessProgress = 1f,
             debugScoreText = banner,

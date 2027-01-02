@@ -69,7 +69,9 @@ class LiteRtFaceEmbedder(
         }
 
         val (useIntp, summary) = evaluateSelfTest(compiled, interpreter)
-        Log.i(TAG, "Embedder initialized: $summary")
+        if (Log.isLoggable(TAG, Log.INFO)) {
+            Log.i(TAG, "Embedder initialized: $summary")
+        }
         return EmbedderRuntime(compiled, interpreter, useIntp, summary)
     }
 
