@@ -5,7 +5,7 @@ import com.glancein.kiosk.domain.model.MatchResult
 import kotlin.math.sqrt
 
 class FaceMatcher(
-    val threshold: Float = 0.75f,
+    val threshold: Float = 0.90f,
     val margin: Float = 0.08f,
     val hitsRequired: Int = 3,
     val hitWindow: Int = 5,
