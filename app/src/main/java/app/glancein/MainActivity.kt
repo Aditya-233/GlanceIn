@@ -148,6 +148,11 @@ class MainActivity : ComponentActivity() {
                         onStartEnrollment = ::startEnrollment,
                         onDeleteEmployee = ::deleteEmployee,
                         onBackToKiosk = ::goBackToKiosk,
+                        isFrontCamera = isFrontCamera,
+                        onToggleCamera = {
+                            isFrontCamera = !isFrontCamera
+                            bindCamera()
+                        },
                         onCancelEnrollment = ::cancelEnrollment,
                         onPreviewVoice = ::previewEmployeeVoice,
                         cameraPreview = {

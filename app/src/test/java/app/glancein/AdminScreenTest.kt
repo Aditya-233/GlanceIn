@@ -79,6 +79,30 @@ class AdminScreenTest {
     }
 
     @Test
+    fun enrollmentCameraToggleSwitchesLabelAndInvokesCallback() {
+        var isFront by mutableStateOf(true)
+        composeRule.setContent {
+            AdminScreen(
+                employees = emptyList(),
+                isPinVerified = true,
+                pinError = null,
+                enrollmentAngle = EnrollmentAngle.FRONT,
+                enrollmentStatus = "Hold steady (1/3)",
+                onVerifyPin = {},
+                onStartEnrollment = {},
+                onDeleteEmployee = {},
+                onBackToKiosk = {},
+                isFrontCamera = isFront,
+                onToggleCamera = { isFront = !isFront },
+            )
+        }
+        composeRule.onNodeWithText("Front").assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_toggle_camera").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Back").assertIsDisplayed()
+    }
+
+    @Test
     fun enrollmentPassesEnteredNameAndHidesSyncAndSpokenField() {
         var enrolledName: String? = null
         composeRule.setContent {

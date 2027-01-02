@@ -72,6 +72,8 @@ fun AdminScreen(
     onDeleteEmployee: (String) -> Unit,
     onBackToKiosk: () -> Unit,
     modifier: Modifier = Modifier,
+    isFrontCamera: Boolean = true,
+    onToggleCamera: () -> Unit = {},
     onCancelEnrollment: () -> Unit = {},
     onPreviewVoice: ((String) -> Unit)? = null,
     cameraPreview: @Composable () -> Unit = {},
@@ -80,6 +82,8 @@ fun AdminScreen(
         EnrollmentFullscreenSection(
             enrollmentAngle = enrollmentAngle,
             enrollmentStatus = enrollmentStatus,
+            isFrontCamera = isFrontCamera,
+            onToggleCamera = onToggleCamera,
             onCancelEnrollment = onCancelEnrollment,
             cameraPreview = cameraPreview,
             modifier = modifier,
@@ -322,6 +326,8 @@ private fun AddEmployeeActions(
 private fun EnrollmentFullscreenSection(
     enrollmentAngle: EnrollmentAngle,
     enrollmentStatus: String?,
+    isFrontCamera: Boolean,
+    onToggleCamera: () -> Unit,
     onCancelEnrollment: () -> Unit,
     modifier: Modifier = Modifier,
     cameraPreview: @Composable () -> Unit = {},
@@ -336,6 +342,8 @@ private fun EnrollmentFullscreenSection(
         EnrollmentFaceGuide(modifier = Modifier.fillMaxSize())
         EnrollmentTopBar(
             enrollmentAngle = enrollmentAngle,
+            isFrontCamera = isFrontCamera,
+            onToggleCamera = onToggleCamera,
             onCancelEnrollment = onCancelEnrollment,
             modifier = Modifier.align(Alignment.TopCenter),
         )
@@ -375,6 +383,8 @@ private fun EnrollmentFullscreenSection(
 @Composable
 private fun EnrollmentTopBar(
     enrollmentAngle: EnrollmentAngle,
+    isFrontCamera: Boolean,
+    onToggleCamera: () -> Unit,
     onCancelEnrollment: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -386,47 +396,71 @@ private fun EnrollmentTopBar(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Surface(
-            shape = RoundedCornerShape(OVERLAY_CORNER_PERCENT),
-            color = Color.Black.copy(alpha = OVERLAY_ALPHA),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+        EnrollmentStepDots(enrollmentAngle = enrollmentAngle)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Surface(
+                onClick = onToggleCamera,
+                shape = RoundedCornerShape(OVERLAY_CORNER_PERCENT),
+                color = Color.Black.copy(alpha = OVERLAY_ALPHA),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                modifier = Modifier.testTag("btn_toggle_camera"),
             ) {
-                EnrollmentAngle.entries.forEachIndexed { index, _ ->
-                    val isDone = index < enrollmentAngle.ordinal
-                    val isCurrent = index == enrollmentAngle.ordinal
-                    Box(
-                        modifier = Modifier
-                            .size(STEP_DOT_SIZE_DP.dp)
-                            .background(
-                                color = when {
-                                    isCurrent -> Color(0xFF10B981)
-                                    isDone -> Color(0xFF34D399).copy(alpha = 0.65f)
-                                    else -> Color.White.copy(alpha = 0.25f)
-                                },
-                                shape = CircleShape,
-                            ),
-                    )
-                }
+                Text(
+                    text = if (isFrontCamera) "Front" else "Back",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+            }
+            Surface(
+                onClick = onCancelEnrollment,
+                shape = RoundedCornerShape(OVERLAY_CORNER_PERCENT),
+                color = Color.Black.copy(alpha = OVERLAY_ALPHA),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                modifier = Modifier.testTag("btn_cancel_enrollment"),
+            ) {
+                Text(
+                    text = "Cancel",
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
             }
         }
-        Surface(
-            onClick = onCancelEnrollment,
-            shape = RoundedCornerShape(OVERLAY_CORNER_PERCENT),
-            color = Color.Black.copy(alpha = OVERLAY_ALPHA),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
-            modifier = Modifier.testTag("btn_cancel_enrollment"),
+    }
+}
+
+@Composable
+private fun EnrollmentStepDots(enrollmentAngle: EnrollmentAngle) {
+    Surface(
+        shape = RoundedCornerShape(OVERLAY_CORNER_PERCENT),
+        color = Color.Black.copy(alpha = OVERLAY_ALPHA),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = "Cancel",
-                color = Color.White,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
+            EnrollmentAngle.entries.forEachIndexed { index, _ ->
+                val isDone = index < enrollmentAngle.ordinal
+                val isCurrent = index == enrollmentAngle.ordinal
+                Box(
+                    modifier = Modifier
+                        .size(STEP_DOT_SIZE_DP.dp)
+                        .background(
+                            color = when {
+                                isCurrent -> Color(0xFF10B981)
+                                isDone -> Color(0xFF34D399).copy(alpha = 0.65f)
+                                else -> Color.White.copy(alpha = 0.25f)
+                            },
+                            shape = CircleShape,
+                        ),
+                )
+            }
         }
     }
 }
