@@ -270,37 +270,9 @@ class MainActivity : ComponentActivity() {
                     val preview = Preview.Builder().build().apply {
                         surfaceProvider = previewView.surfaceProvider
                     }
-                    val analysis = ImageAnalysis.Builder()
-                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                        .build()
-                        .apply {
-                            setAnalyzer(
-                                analysisExecutor,
-                                MlKitFaceAnalyzer(
-                                    embedder = container.embedder,
-                                    shouldRunEmbedder = {
-                                        container.embedder.isModelAvailable &&
-                                            analysisProfile != AnalysisProfile.PAUSED &&
-                                            container.monotonicClock.nowMs() >= suppressDetectionUntilMs &&
-                                            (showAdmin && enrollingName != null || livenessChecker.progress >= 0.5f)
-                                    },
-                                    onObservation = ::handleCameraObservation,
-                                ),
-                            )
-                        }
+                    val analysis = buildImageAnalysis()
                     provider.unbindAll()
-                    val useFrontCamera = !showAdmin && isFrontCamera
-                    val preferred = if (useFrontCamera) {
-                        CameraSelector.DEFAULT_FRONT_CAMERA
-                    } else {
-                        CameraSelector.DEFAULT_BACK_CAMERA
-                    }
-                    val fallback = if (useFrontCamera) {
-                        CameraSelector.DEFAULT_BACK_CAMERA
-                    } else {
-                        CameraSelector.DEFAULT_FRONT_CAMERA
-                    }
-                    val selector = if (provider.hasCamera(preferred)) preferred else fallback
+                    val selector = selectCamera(provider)
                     provider.bindToLifecycle(
                         this,
                         selector,
@@ -314,6 +286,42 @@ class MainActivity : ComponentActivity() {
             },
             ContextCompat.getMainExecutor(this),
         )
+    }
+
+    private fun buildImageAnalysis(): ImageAnalysis =
+        ImageAnalysis.Builder()
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            .build()
+            .apply {
+                setAnalyzer(
+                    analysisExecutor,
+                    MlKitFaceAnalyzer(
+                        embedder = container.embedder,
+                        shouldRunEmbedder = ::shouldRunEmbedder,
+                        onObservation = ::handleCameraObservation,
+                    ),
+                )
+            }
+
+    private fun shouldRunEmbedder(): Boolean =
+        container.embedder.isModelAvailable &&
+            analysisProfile != AnalysisProfile.PAUSED &&
+            container.monotonicClock.nowMs() >= suppressDetectionUntilMs &&
+            (showAdmin && enrollingName != null || livenessChecker.progress >= 0.5f)
+
+    private fun selectCamera(provider: ProcessCameraProvider): CameraSelector {
+        val useFrontCamera = !showAdmin && isFrontCamera
+        val preferred = if (useFrontCamera) {
+            CameraSelector.DEFAULT_FRONT_CAMERA
+        } else {
+            CameraSelector.DEFAULT_BACK_CAMERA
+        }
+        val fallback = if (useFrontCamera) {
+            CameraSelector.DEFAULT_BACK_CAMERA
+        } else {
+            CameraSelector.DEFAULT_FRONT_CAMERA
+        }
+        return if (provider.hasCamera(preferred)) preferred else fallback
     }
 
     private fun handleCameraObservation(faceCount: Int, observation: FrameObservation?, inferenceMs: Long) {
