@@ -91,7 +91,12 @@ class FaceMatcherTest {
         val emp = employee("e1", "Rahul", unitVec(0))
         val list = listOf(emp)
 
-        assertTrue(matcher.evaluate(10, unitVec(0), list) is MatchResult.Pending)
+        val p1 = matcher.evaluateDetailed(10, unitVec(0), list)
+        assertTrue(p1.result is MatchResult.Pending)
+        assertEquals("Rahul", p1.bestName)
+        assertEquals(1.0f, p1.bestScore, 1e-5f)
+        assertEquals(null, p1.secondName)
+        assertEquals(1, p1.activeEmployeeCount)
         assertTrue(matcher.evaluate(10, unitVec(0), list) is MatchResult.Pending)
         // Tracking ID switches -> resets buffer
         assertTrue(matcher.evaluate(11, unitVec(0), list) is MatchResult.Pending)

@@ -1,6 +1,7 @@
 package app.glancein
 
 import android.app.Application
+import android.graphics.Bitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -96,5 +97,23 @@ class KioskScreenTest {
         }
         composeRule.onNodeWithTag("cooldown_banner").assertIsDisplayed()
         composeRule.onNodeWithTag("btn_check_in").assertDoesNotExist()
+    }
+
+    @Test
+    fun debugDiagnosticsRenderScoreBannerAndCropPreview() {
+        val crop = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
+        composeRule.setContent {
+            KioskScreenContent(
+                ui = KioskUiModel(
+                    debugScoreText = "[NO] 1st=Adarsha:0.210 db=1",
+                    debugCropBitmap = crop,
+                ),
+                onCheckIn = {},
+                onCheckOut = {},
+                onAdminLongPress = {},
+            )
+        }
+        composeRule.onNodeWithTag("debug_score_banner").assertIsDisplayed()
+        composeRule.onNodeWithTag("debug_crop_preview").assertIsDisplayed()
     }
 }

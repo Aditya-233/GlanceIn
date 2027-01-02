@@ -19,16 +19,14 @@ import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
 import com.google.mlkit.vision.face.FaceLandmark
 import java.nio.ByteBuffer
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
 class MlKitFaceAnalyzer(
     private val embedder: FaceEmbedder,
     private val shouldRunEmbedder: () -> Boolean,
+    private val onDebugSnapshot: ((FaceDebugSnapshot) -> Unit)? = null,
     private val onObservation: (faceCount: Int, observation: FrameObservation?, inferenceMs: Long) -> Unit,
 ) : ImageAnalysis.Analyzer {
-    private val loggedLandmarkOrder = AtomicBoolean(false)
-
     private val detector = FaceDetection.getClient(
         FaceDetectorOptions.Builder()
             .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_FAST)
@@ -94,6 +92,7 @@ class MlKitFaceAnalyzer(
             val aligned = FaceAligner.align(rgb, uprightBitmap.width, uprightBitmap.height, landmarks)
             val vec = embedder.embed(aligned)
             inferenceMs = SystemClock.elapsedRealtime() - t0
+            emitDebugSnapshot(aligned, vec, uprightBitmap, inputImage.rotationDegrees, landmarks)
             vec
         } else {
             null
@@ -117,10 +116,23 @@ class MlKitFaceAnalyzer(
         onObservation(faces.size, obs, inferenceMs)
     }
 
-    // ML Kit landmarks are relative to the subject (LEFT_EYE = subject's left eye,
-    // which sits on the viewer's RIGHT in an unmirrored CameraX ImageAnalysis frame).
-    // FaceAligner uses canonical ArcFace 112x112 reference coordinates in image order
-    // (leftEye x=38.29, rightEye x=73.53), so subject RIGHT maps to image LEFT and vice versa.
+    private fun emitDebugSnapshot(
+        aligned: FloatArray,
+        embedding: FloatArray,
+        uprightBitmap: Bitmap,
+        rotationDegrees: Int,
+        landmarks: FaceLandmarks,
+    ) {
+        val snapshot = FaceDebugFormatter.createSnapshot(aligned, embedding)
+        onDebugSnapshot?.invoke(snapshot)
+        Log.i(
+            TAG,
+            "rot=$rotationDegrees bmp=${uprightBitmap.width}x${uprightBitmap.height} " +
+                "L=(${landmarks.leftEye.x.toInt()},${landmarks.leftEye.y.toInt()}) " +
+                "R=(${landmarks.rightEye.x.toInt()},${landmarks.rightEye.y.toInt()}) ${snapshot.cropSummary}",
+        )
+    }
+
     private fun extractLandmarks(face: Face): FaceLandmarks? {
         val pts = listOf(
             FaceLandmark.RIGHT_EYE,
@@ -131,31 +143,15 @@ class MlKitFaceAnalyzer(
         ).mapNotNull { face.getLandmark(it)?.position }
 
         return if (pts.size == LANDMARK_COUNT) {
-            val mapped = mapSubjectLandmarksToImageOrder(
+            mapSubjectLandmarksToImageOrder(
                 subjectRightEye = PointF2D(pts[0].x, pts[0].y),
                 subjectLeftEye = PointF2D(pts[1].x, pts[1].y),
                 noseBase = PointF2D(pts[2].x, pts[2].y),
                 subjectRightMouth = PointF2D(pts[3].x, pts[3].y),
                 subjectLeftMouth = PointF2D(pts[4].x, pts[4].y),
             )
-            logLandmarkOrderOnce(subjectLeftEyeX = pts[1].x, subjectRightEyeX = pts[0].x, mapped = mapped)
-            mapped
         } else {
             null
-        }
-    }
-
-    private fun logLandmarkOrderOnce(
-        subjectLeftEyeX: Float,
-        subjectRightEyeX: Float,
-        mapped: FaceLandmarks,
-    ) {
-        if (Log.isLoggable(TAG, Log.INFO) && loggedLandmarkOrder.compareAndSet(false, true)) {
-            Log.i(
-                TAG,
-                "MLKit subject LEFT_EYE.x=$subjectLeftEyeX RIGHT_EYE.x=$subjectRightEyeX -> " +
-                    "ArcFace viewer leftEye.x=${mapped.leftEye.x} rightEye.x=${mapped.rightEye.x}",
-            )
         }
     }
 
@@ -175,7 +171,10 @@ class MlKitFaceAnalyzer(
         return rgb
     }
 
-    private fun rotateBitmap(bitmap: Bitmap, degrees: Int): Bitmap {
+    private fun rotateBitmap(
+        bitmap: Bitmap,
+        degrees: Int,
+    ): Bitmap {
         if (degrees == 0) return bitmap
         val matrix = Matrix().apply { postRotate(degrees.toFloat()) }
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)

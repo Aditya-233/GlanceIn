@@ -8,6 +8,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -30,6 +31,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import app.glancein.data.local.EmployeeEntity
 import app.glancein.data.local.OutboxPunchEntity
+import app.glancein.data.ml.FaceDebugFormatter
+import app.glancein.data.ml.FaceDebugSnapshot
 import app.glancein.data.ml.MlKitFaceAnalyzer
 import app.glancein.data.sync.SyncWorker
 import app.glancein.ui.admin.AdminScreen
@@ -101,6 +104,7 @@ class MainActivity : ComponentActivity() {
     private val analysisExecutor = Executors.newSingleThreadExecutor()
 
     private var kioskUi by mutableStateOf(KioskUiModel())
+    private var latestDebugSnapshot: FaceDebugSnapshot? = null
     private var isFrontCamera by mutableStateOf(true)
     private var showAdmin by mutableStateOf(false)
     private var pinVerified by mutableStateOf(false)
@@ -122,7 +126,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        kioskUi = kioskUi.copy(modelMissing = !container.embedder.isModelAvailable)
+        kioskUi = kioskUi.copy(
+            modelMissing = !container.embedder.isModelAvailable,
+            debugScoreText = container.embedder.diagnosticSummary,
+        )
         ensureDefaultPinAndLoadEmployees()
         startLoops()
 
@@ -284,6 +291,7 @@ class MainActivity : ComponentActivity() {
                                             container.monotonicClock.nowMs() >= suppressDetectionUntilMs &&
                                             (showAdmin && enrollingName != null || livenessChecker.progress >= 0.5f)
                                     },
+                                    onDebugSnapshot = { latestDebugSnapshot = it },
                                     onObservation = ::handleCameraObservation,
                                 ),
                             )
@@ -341,15 +349,25 @@ class MainActivity : ComponentActivity() {
             )
             return
         }
-        kioskUi = kioskUi.copy(livenessProgress = 1f)
-        val match = container.faceMatcher.evaluate(
+        val evaluation = container.faceMatcher.evaluateDetailed(
             trackingId = observation.trackingId,
             liveEmbedding = emb,
             employees = employees,
         )
+        val banner = FaceDebugFormatter.formatBanner(
+            evaluation = evaluation,
+            backendSummary = container.embedder.diagnosticSummary,
+            snapshot = latestDebugSnapshot,
+        )
+        Log.i("GlanceInFace", banner.replace('\n', ' '))
+        kioskUi = kioskUi.copy(
+            livenessProgress = 1f,
+            debugScoreText = banner,
+            debugCropBitmap = latestDebugSnapshot?.alignedCropBitmap,
+        )
         val t = stateMachine.reduce(
             kioskUi.state,
-            KioskEvent.FrameObserved(observation.trackingId, match, now, observation.wallMs),
+            KioskEvent.FrameObserved(observation.trackingId, evaluation.result, now, observation.wallMs),
         )
         applyTransition(t)
     }

@@ -4,6 +4,23 @@ import com.glancein.kiosk.domain.model.Employee
 import com.glancein.kiosk.domain.model.MatchResult
 import kotlin.math.sqrt
 
+data class MatchEvaluation(
+    val result: MatchResult,
+    val bestName: String?,
+    val bestScore: Float,
+    val secondName: String?,
+    val secondScore: Float,
+    val activeEmployeeCount: Int,
+)
+
+private data class TopTwoMatches(
+    val bestEmp: Employee?,
+    val bestScore: Float,
+    val secondEmp: Employee?,
+    val secondScore: Float,
+    val activeCount: Int,
+)
+
 class FaceMatcher(
     val threshold: Float = 0.38f,
     val margin: Float = 0.08f,
@@ -42,7 +59,13 @@ class FaceMatcher(
         trackingId: Int,
         liveEmbedding: FloatArray,
         employees: List<Employee>,
-    ): MatchResult {
+    ): MatchResult = evaluateDetailed(trackingId, liveEmbedding, employees).result
+
+    fun evaluateDetailed(
+        trackingId: Int,
+        liveEmbedding: FloatArray,
+        employees: List<Employee>,
+    ): MatchEvaluation {
         if (currentTrackId != trackingId) {
             currentTrackId = trackingId
             recentEmployeeIds.clear()
@@ -51,20 +74,35 @@ class FaceMatcher(
         val normalizedLive = l2Normalize(liveEmbedding)
         if (normalizedLive.all { it == 0f }) {
             recordVote(null)
-            return MatchResult.NoMatch
+            return MatchEvaluation(MatchResult.NoMatch, null, 0f, null, 0f, employees.count { it.isActive })
         }
 
-        val (bestEmp, bestScore, secondScore) = findTopTwoMatches(normalizedLive, employees)
+        val top = findTopTwoMatches(normalizedLive, employees)
+        val result = resolveMatchResult(trackingId, top)
+        return MatchEvaluation(
+            result = result,
+            bestName = top.bestEmp?.name,
+            bestScore = top.bestScore,
+            secondName = top.secondEmp?.name,
+            secondScore = top.secondScore,
+            activeEmployeeCount = top.activeCount,
+        )
+    }
 
-        if (bestEmp == null || bestScore < threshold) {
+    private fun resolveMatchResult(
+        trackingId: Int,
+        top: TopTwoMatches,
+    ): MatchResult {
+        val bestEmp = top.bestEmp
+        if (bestEmp == null || top.bestScore < threshold) {
             recordVote(null)
             return MatchResult.NoMatch
         }
 
-        val hasRunnerUp = secondScore > Float.NEGATIVE_INFINITY
-        if (hasRunnerUp && bestScore - secondScore < margin) {
+        val hasRunnerUp = top.secondScore > Float.NEGATIVE_INFINITY
+        if (hasRunnerUp && top.bestScore - top.secondScore < margin) {
             recordVote(null)
-            return MatchResult.Ambiguous(bestScore = bestScore, secondScore = secondScore)
+            return MatchResult.Ambiguous(bestScore = top.bestScore, secondScore = top.secondScore)
         }
 
         recordVote(bestEmp.id)
@@ -73,7 +111,7 @@ class FaceMatcher(
             MatchResult.Match(
                 employeeId = bestEmp.id,
                 name = bestEmp.name,
-                score = bestScore,
+                score = top.bestScore,
                 marginOk = true,
                 spokenName = bestEmp.spokenName,
             )
@@ -85,23 +123,28 @@ class FaceMatcher(
     private fun findTopTwoMatches(
         normalizedLive: FloatArray,
         employees: List<Employee>,
-    ): Triple<Employee?, Float, Float> {
+    ): TopTwoMatches {
         var bestEmp: Employee? = null
         var bestScore = Float.NEGATIVE_INFINITY
+        var secondEmp: Employee? = null
         var secondScore = Float.NEGATIVE_INFINITY
+        var activeCount = 0
 
         for (emp in employees) {
             if (!emp.isActive || emp.embeddings.isEmpty()) continue
+            activeCount += 1
             val empBest = emp.embeddings.maxOf { cosineSimilarity(normalizedLive, it) }
             if (empBest > bestScore) {
                 secondScore = bestScore
+                secondEmp = bestEmp
                 bestScore = empBest
                 bestEmp = emp
             } else if (empBest > secondScore) {
                 secondScore = empBest
+                secondEmp = emp
             }
         }
-        return Triple(bestEmp, bestScore, secondScore)
+        return TopTwoMatches(bestEmp, bestScore, secondEmp, secondScore, activeCount)
     }
 
     fun resetVotes() {

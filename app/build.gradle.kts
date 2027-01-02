@@ -27,8 +27,8 @@ android {
         applicationId = "app.glancein"
         minSdk = 26
         targetSdk = 37
-        versionCode = 17
-        versionName = "1.0.10"
+        versionCode = 18
+        versionName = "1.0.11"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
