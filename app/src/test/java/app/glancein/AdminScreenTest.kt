@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -79,27 +80,27 @@ class AdminScreenTest {
     }
 
     @Test
-    fun enrollmentCameraToggleSwitchesLabelAndInvokesCallback() {
-        var isFront by mutableStateOf(true)
+    fun enrollmentDoesNotShowCameraToggleAndPlacesLeftArrowBeforeRight() {
+        var currentAngle by mutableStateOf(EnrollmentAngle.LEFT)
         composeRule.setContent {
             AdminScreen(
                 employees = emptyList(),
                 isPinVerified = true,
                 pinError = null,
-                enrollmentAngle = EnrollmentAngle.FRONT,
+                enrollmentAngle = currentAngle,
                 enrollmentStatus = "Hold steady (1/3)",
                 onVerifyPin = {},
                 onStartEnrollment = {},
                 onDeleteEmployee = {},
                 onBackToKiosk = {},
-                isFrontCamera = isFront,
-                onToggleCamera = { isFront = !isFront },
             )
         }
-        composeRule.onNodeWithText("Front").assertIsDisplayed()
-        composeRule.onNodeWithTag("btn_toggle_camera").performClick()
+        composeRule.onNodeWithTag("btn_toggle_camera").assertDoesNotExist()
+        val leftBounds = composeRule.onNodeWithTag("enrollment_arrow_LEFT").getUnclippedBoundsInRoot()
+        currentAngle = EnrollmentAngle.RIGHT
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Back").assertIsDisplayed()
+        val rightBounds = composeRule.onNodeWithTag("enrollment_arrow_RIGHT").getUnclippedBoundsInRoot()
+        assertTrue(leftBounds.left < rightBounds.left)
     }
 
     @Test

@@ -148,11 +148,6 @@ class MainActivity : ComponentActivity() {
                         onStartEnrollment = ::startEnrollment,
                         onDeleteEmployee = ::deleteEmployee,
                         onBackToKiosk = ::goBackToKiosk,
-                        isFrontCamera = isFrontCamera,
-                        onToggleCamera = {
-                            isFrontCamera = !isFrontCamera
-                            bindCamera()
-                        },
                         onCancelEnrollment = ::cancelEnrollment,
                         onPreviewVoice = ::previewEmployeeVoice,
                         cameraPreview = {
@@ -294,12 +289,13 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     provider.unbindAll()
-                    val preferred = if (isFrontCamera) {
+                    val useFrontCamera = !showAdmin && isFrontCamera
+                    val preferred = if (useFrontCamera) {
                         CameraSelector.DEFAULT_FRONT_CAMERA
                     } else {
                         CameraSelector.DEFAULT_BACK_CAMERA
                     }
-                    val fallback = if (isFrontCamera) {
+                    val fallback = if (useFrontCamera) {
                         CameraSelector.DEFAULT_BACK_CAMERA
                     } else {
                         CameraSelector.DEFAULT_FRONT_CAMERA

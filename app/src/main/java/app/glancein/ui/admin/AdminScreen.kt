@@ -72,8 +72,6 @@ fun AdminScreen(
     onDeleteEmployee: (String) -> Unit,
     onBackToKiosk: () -> Unit,
     modifier: Modifier = Modifier,
-    isFrontCamera: Boolean = true,
-    onToggleCamera: () -> Unit = {},
     onCancelEnrollment: () -> Unit = {},
     onPreviewVoice: ((String) -> Unit)? = null,
     cameraPreview: @Composable () -> Unit = {},
@@ -82,8 +80,6 @@ fun AdminScreen(
         EnrollmentFullscreenSection(
             enrollmentAngle = enrollmentAngle,
             enrollmentStatus = enrollmentStatus,
-            isFrontCamera = isFrontCamera,
-            onToggleCamera = onToggleCamera,
             onCancelEnrollment = onCancelEnrollment,
             cameraPreview = cameraPreview,
             modifier = modifier,
@@ -326,8 +322,6 @@ private fun AddEmployeeActions(
 private fun EnrollmentFullscreenSection(
     enrollmentAngle: EnrollmentAngle,
     enrollmentStatus: String?,
-    isFrontCamera: Boolean,
-    onToggleCamera: () -> Unit,
     onCancelEnrollment: () -> Unit,
     modifier: Modifier = Modifier,
     cameraPreview: @Composable () -> Unit = {},
@@ -342,8 +336,6 @@ private fun EnrollmentFullscreenSection(
         EnrollmentFaceGuide(modifier = Modifier.fillMaxSize())
         EnrollmentTopBar(
             enrollmentAngle = enrollmentAngle,
-            isFrontCamera = isFrontCamera,
-            onToggleCamera = onToggleCamera,
             onCancelEnrollment = onCancelEnrollment,
             modifier = Modifier.align(Alignment.TopCenter),
         )
@@ -383,8 +375,6 @@ private fun EnrollmentFullscreenSection(
 @Composable
 private fun EnrollmentTopBar(
     enrollmentAngle: EnrollmentAngle,
-    isFrontCamera: Boolean,
-    onToggleCamera: () -> Unit,
     onCancelEnrollment: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -397,38 +387,19 @@ private fun EnrollmentTopBar(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         EnrollmentStepDots(enrollmentAngle = enrollmentAngle)
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Surface(
+            onClick = onCancelEnrollment,
+            shape = RoundedCornerShape(OVERLAY_CORNER_PERCENT),
+            color = Color.Black.copy(alpha = OVERLAY_ALPHA),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+            modifier = Modifier.testTag("btn_cancel_enrollment"),
         ) {
-            Surface(
-                onClick = onToggleCamera,
-                shape = RoundedCornerShape(OVERLAY_CORNER_PERCENT),
-                color = Color.Black.copy(alpha = OVERLAY_ALPHA),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
-                modifier = Modifier.testTag("btn_toggle_camera"),
-            ) {
-                Text(
-                    text = if (isFrontCamera) "Front" else "Back",
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                )
-            }
-            Surface(
-                onClick = onCancelEnrollment,
-                shape = RoundedCornerShape(OVERLAY_CORNER_PERCENT),
-                color = Color.Black.copy(alpha = OVERLAY_ALPHA),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
-                modifier = Modifier.testTag("btn_cancel_enrollment"),
-            ) {
-                Text(
-                    text = "Cancel",
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
+            Text(
+                text = "Cancel",
+                color = Color.White,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
         }
     }
 }
@@ -527,9 +498,9 @@ private fun EnrollmentDirectionArrow(
 private fun arrowAlignmentFor(angle: EnrollmentAngle): Alignment =
     when (angle) {
         EnrollmentAngle.FRONT -> Alignment.Center
-        // Front camera preview is mirrored, so LEFT/RIGHT head turns map to opposite screen sides.
-        EnrollmentAngle.LEFT -> Alignment.CenterEnd
-        EnrollmentAngle.RIGHT -> Alignment.CenterStart
+        // Admin enrollment uses the unmirrored back camera, so LEFT/RIGHT map directly to screen sides.
+        EnrollmentAngle.LEFT -> Alignment.CenterStart
+        EnrollmentAngle.RIGHT -> Alignment.CenterEnd
         EnrollmentAngle.UP -> Alignment.TopCenter
         EnrollmentAngle.DOWN -> Alignment.BottomCenter
     }
@@ -542,18 +513,18 @@ private fun buildArrowPath(angle: EnrollmentAngle, width: Float, height: Float):
     return Path().apply {
         when (angle) {
             EnrollmentAngle.LEFT -> {
-                moveTo(pad, cy)
-                lineTo(width - pad, cy)
-                moveTo(width - pad - head, cy - head)
-                lineTo(width - pad, cy)
-                lineTo(width - pad - head, cy + head)
-            }
-            EnrollmentAngle.RIGHT -> {
                 moveTo(width - pad, cy)
                 lineTo(pad, cy)
                 moveTo(pad + head, cy - head)
                 lineTo(pad, cy)
                 lineTo(pad + head, cy + head)
+            }
+            EnrollmentAngle.RIGHT -> {
+                moveTo(pad, cy)
+                lineTo(width - pad, cy)
+                moveTo(width - pad - head, cy - head)
+                lineTo(width - pad, cy)
+                lineTo(width - pad - head, cy + head)
             }
             EnrollmentAngle.UP -> {
                 moveTo(cx, height - pad)
